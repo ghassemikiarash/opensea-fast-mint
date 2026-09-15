@@ -217,11 +217,13 @@ body {
   <div class="wl-box" id="wlBox">
     <h3 style="margin-top: 0;">بررسی وایت‌لیست چند ولت</h3>
     <p style="color: var(--muted); font-size: 0.8rem; margin-top: -6px;">
-      هر آدرس رو توی یک خط جدا وارد کن (یا با کاما/فاصله جدا کن).
+      هر آدرس رو توی یک خط جدا وارد کن. <strong>محدودیت مهم:</strong> این چک فقط برای فازی که
+      همین «الان» روی زنجیره Live هست جواب می‌ده — چون allowlist‌های OpenSea end-to-end رمزنگاری
+      شده‌ن و هیچ API عمومی‌ای برای دیدن وضعیت گذشته/آینده‌ی ولت‌های دیگران وجود نداره.
     </p>
     <textarea id="wlAddresses" placeholder="0x1234...&#10;0xabcd...&#10;0x9999..."></textarea>
     <div class="wl-actions">
-      <button id="wlCheckBtn" onclick="checkWhitelist()">بررسی وضعیت ولت‌ها</button>
+      <button id="wlCheckBtn" onclick="checkWhitelist()">بررسی وضعیت ولت‌ها (فقط فاز فعلی)</button>
       <span class="wl-progress" id="wlProgress"></span>
     </div>
     <div class="wl-results" id="wlResults"></div>
@@ -331,10 +333,7 @@ async function refreshOnChainStage() {
       status: stageStatus(onchain.startMs, onchain.endMs),
       onChain: true,
     };
-    stages = [onChainStage];
-    selectedStage = onChainStage;
-    renderScheduleUI();
-    selectStage(onChainStage);
+    selectStage(onChainStage); // فقط کنترلر مینت پایین رو آپدیت می‌کنه، نه جدول اطلاعاتی بالا
     if (!onchain.startMs && !onchain.endMs) {
       showStatus("قرارداد SeaDrop روی این nftContract هیچ فاز Public ثبت‌شده‌ای نداره (همه‌چی صفره). ممکنه از آدرس SeaDrop غیر-استاندارد استفاده کنه.", "error");
       return false;
@@ -351,7 +350,6 @@ async function refreshOnChainStage() {
 let provider, signer, userAddress;
 let currentDrop = null;      // پاسخ خام /api/drop
 let currentSlug = null;
-let stages = [];             // فازهای نرمال‌شده
 let selectedStage = null;
 
 // ---------------------------------------------------------------------
@@ -395,6 +393,7 @@ function normalizeDrop(raw) {
     return {
       raw: s,
       label: pick(s, "label", "name") || "Stage",
+      type: pick(s, "type", "stageType", "stage_type", "dropType") || (/(^|\s)public(\s|$)/i.test(pick(s, "label", "name") || "") ? "Public" : "Allowlist"),
       price: pick(s, "price") ?? "0",
       maxPerWallet: pick(s, "maxPerWallet", "max_per_wallet", "perWalletLimit", "per_wallet_limit"),
       startMs, endMs, status,
@@ -408,8 +407,50 @@ function normalizeDrop(raw) {
     contract: pick(d, "contractAddress", "contract_address"),
     totalSupply: pick(d, "totalSupply", "total_supply"),
     maxSupply: pick(d, "maxSupply", "max_supply"),
-    stages: normStages,
+    offChainStages: normStages, // فقط برای نمایش اطلاعاتی — منبع حقیقتِ مینت، خودِ زنجیره‌ست
   };
+}
+
+// ---------------------------------------------------------------------
+// جدول کامل فازها (Ended/Live/Upcoming) دقیقاً همون چیزی که توی صفحه‌ی
+// OpenSea می‌بینی — فقط برای اطلاع، چون مینت واقعی (برای فاز Public) از
+// روی داده‌ی زنجیره‌ای انجام می‌شه، نه این لیست.
+// نکته: فازهای Allowlist/WL نیاز به امضا یا Merkle proof دارن که فقط
+// خودِ OpenSea داره، پس این ابزار نمی‌تونه مستقیم برای اونا مینت بسازه.
+// ---------------------------------------------------------------------
+function renderOffChainSchedule() {
+  const container = document.getElementById("scheduleContainer");
+  container.innerHTML = "";
+  const stagesList = currentDrop?.offChainStages || [];
+  if (!stagesList.length) {
+    container.innerHTML = '<div class="empty-hint">فازی برای این دراپ پیدا نشد.</div>';
+    return;
+  }
+  stagesList.forEach((stage) => {
+    const item = document.createElement("div");
+    item.className = "stage-item";
+    const badgeClass = stage.status === "Live now" ? "badge-live" : stage.status === "Upcoming" ? "badge-upcoming" : "badge-ended";
+    const timeText = [
+      stage.startMs ? "شروع: " + new Date(stage.startMs).toLocaleString() : "",
+      stage.endMs ? "پایان: " + new Date(stage.endMs).toLocaleString() : "",
+    ].filter(Boolean).join(" • ");
+    const isPublic = /public/i.test(stage.type || "");
+
+    item.innerHTML = `
+      <div class="stage-top">
+        <div class="stage-title-wrap">
+          <span class="stage-name">${stage.label}</span>
+          <span class="stage-type">${stage.type}</span>
+        </div>
+        <span class="stage-badge ${badgeClass}">${stage.status}</span>
+      </div>
+      <div class="stage-time">${timeText}</div>
+      <div class="stage-foot">
+        <span><strong>${stage.price} ETH</strong>${stage.maxPerWallet ? " | حداکثر " + stage.maxPerWallet + " در هر ولت" : ""}</span>
+        ${isPublic ? '<span style="color: var(--blue); font-size: 0.75rem;">⚡ مینتش پایین مستقیم از زنجیره انجام می‌شه</span>' : '<span style="color: var(--muted); font-size: 0.7rem;">این ابزار برای این فاز مینت نمی‌سازه</span>'}
+      </div>`;
+    container.appendChild(item);
+  });
 }
 
 async function loadDropFromInput() {
@@ -448,6 +489,7 @@ async function loadDropFromInput() {
     document.getElementById("contractTitle").innerText = currentDrop.name;
     document.getElementById("contractDisplay").innerText = "قرارداد: " + (currentDrop.contract || "نامشخص");
     document.getElementById("networkBadge").innerText = "شبکه: " + currentDrop.chain;
+    renderOffChainSchedule();
 
     // از این‌جا به بعد منبع حقیقت قیمت/زمان/سقفِ مینت، خودِ زنجیره‌ست،
     // نه پاسخ OpenSea — تا موقع شلوغی مینت گیر نکنیم.
@@ -470,37 +512,6 @@ async function loadDropFromInput() {
   }
 }
 
-function renderScheduleUI() {
-  const container = document.getElementById("scheduleContainer");
-  container.innerHTML = "";
-  if (!stages.length) {
-    container.innerHTML = '<div class="empty-hint">فازی برای این دراپ پیدا نشد.</div>';
-    return;
-  }
-  stages.forEach((stage) => {
-    const item = document.createElement("div");
-    const isSelected = selectedStage && stage.label === selectedStage.label;
-    item.className = `stage-item ${isSelected ? "selected" : ""}`;
-    item.onclick = () => selectStage(stage);
-    const badgeClass = stage.status === "Live now" ? "badge-live" : stage.status === "Upcoming" ? "badge-upcoming" : "badge-ended";
-    const timeText = [
-      stage.startMs ? "شروع: " + new Date(stage.startMs).toLocaleString() : "",
-      stage.endMs ? "پایان: " + new Date(stage.endMs).toLocaleString() : "",
-    ].filter(Boolean).join(" • ");
-
-    item.innerHTML = `
-      <div class="stage-top">
-        <div class="stage-title-wrap"><span class="stage-name">${stage.label}</span></div>
-        <span class="stage-badge ${badgeClass}">${stage.status}</span>
-      </div>
-      <div class="stage-time">${timeText}</div>
-      <div class="stage-foot">
-        <span><strong>${stage.price} ETH</strong>${stage.maxPerWallet ? " | حداکثر " + stage.maxPerWallet + " در هر ولت" : ""}</span>
-      </div>`;
-    container.appendChild(item);
-  });
-}
-
 function selectStage(stage) {
   if (!stage) return;
   selectedStage = stage;
@@ -509,7 +520,6 @@ function selectStage(stage) {
   document.getElementById("selectedStageLimit").innerText = stage.maxPerWallet ? stage.maxPerWallet + " per wallet" : "—";
   const qtyInput = document.getElementById("mintQty");
   if (stage.maxPerWallet) qtyInput.max = stage.maxPerWallet;
-  renderScheduleUI();
   calculateTotal();
   updateMintButtonState();
   setupCountdown(stage);
