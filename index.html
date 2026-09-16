@@ -268,7 +268,7 @@ const CHAINS = {
   optimism: { chainIdHex: "0xa", chainName: "OP Mainnet", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://mainnet.optimism.io"], blockExplorerUrls: ["https://optimistic.etherscan.io"] },
   avalanche:{ chainIdHex: "0xa86a", chainName: "Avalanche C-Chain", nativeCurrency: { name: "AVAX", symbol: "AVAX", decimals: 18 }, rpcUrls: ["https://api.avax.network/ext/bc/C/x"], blockExplorerUrls: ["https://snowtrace.io"] },
   robinhood:{ chainIdHex: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] },
-  arc:      { chainIdHex: "0x13b2", chainName: "Arc", nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.arc.io"], blockExplorerUrls: ["https://explorer.arc.io"] },
+  arc:      { chainIdHex: "0x13b2", chainName: "Arc", nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.arc.io", "https://arc.drpc.org", "https://rpc.blockdaemon.mainnet.arc.io", "https://rpc.drpc.mainnet.arc.io", "https://rpc.quicknode.mainnet.arc.io"], blockExplorerUrls: ["https://explorer.arc.io"] },
 };
 
 // ---------------------------------------------------------------------
@@ -285,19 +285,35 @@ const SEADROP_ABI = [
   "function mintPublic(address nftContract, address feeRecipient, address minterIfNotPayer, uint256 quantity) payable",
 ];
 
-function getReadProvider(chainKey) {
+// به‌جای فقط یک RPC، همه‌ی RPCهای تعریف‌شده برای این شبکه رو به ترتیب
+// امتحان می‌کنه. اگه یکی مسدود بود (مثلاً توسط یه اکستنشن کروم مثل
+// Rabby/uBlock که دامنه‌ی خاصی رو بلاک کرده) یا خطا داد، خودکار میره
+// سراغ بعدی.
+async function callOnChainWithFallback(chainKey, fn) {
   const chain = CHAINS[chainKey];
-  if (!chain) return null;
-  return new ethers.providers.JsonRpcProvider(chain.rpcUrls[0]);
+  if (!chain) throw new Error(`شبکه‌ی «${chainKey}» در CHAINS تعریف نشده`);
+  let lastErr = null;
+  for (const url of chain.rpcUrls) {
+    try {
+      const provider = new ethers.providers.JsonRpcProvider(url);
+      return await fn(provider);
+    } catch (err) {
+      console.log(`RPC ناموفق (${url}):`, err.message || err);
+      lastErr = err;
+    }
+  }
+  throw new Error(
+    `هیچ‌کدوم از RPCهای «${chainKey}» جواب ندادن — احتمالاً یه اکستنشن مرورگر (مثل Rabby/uBlock) داره درخواست‌ها رو مسدود می‌کنه. جزئیات: ${lastErr?.message || lastErr}`
+  );
 }
 
 // می‌خونه: قیمت، بازه‌ی زمانی، سقف هر ولت — مستقیم از زنجیره، بدون هیچ
 // وابستگی به OpenSea.
 async function fetchOnChainPublicDrop(chainKey, nftContract) {
-  const provider = getReadProvider(chainKey);
-  if (!provider) throw new Error(`شبکه‌ی «${chainKey}» در CHAINS تعریف نشده`);
-  const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, provider);
-  const pd = await seadrop.getPublicDrop(nftContract);
+  const pd = await callOnChainWithFallback(chainKey, async (provider) => {
+    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, provider);
+    return seadrop.getPublicDrop(nftContract);
+  });
   return {
     mintPriceWei: pd.mintPrice, // uint80 → BigNumber
     priceEth: ethers.utils.formatEther(pd.mintPrice),
