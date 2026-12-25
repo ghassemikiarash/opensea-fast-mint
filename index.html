@@ -659,11 +659,28 @@ details.debug-box pre {
         <option value="avalanche">Avalanche</option>
         <option value="zora">Zora</option>
         <option value="blast">Blast</option>
-        <option value="robinhood">Robinhood Chain</option>
+        <option value="abstract">Abstract</option>
+        <option value="ape_chain">ApeChain</option>
+        <option value="bera_chain">Berachain</option>
+        <option value="sei">Sei</option>
+        <option value="solana">Solana</option>
+        <option value="flow">Flow</option>
+        <option value="ronin">Ronin</option>
+        <option value="soneium">Soneium</option>
+        <option value="shape">Shape</option>
+        <option value="unichain">Unichain</option>
+        <option value="gunzilla">GUNZ</option>
+        <option value="animechain">AnimeChain</option>
+        <option value="hyperevm">HyperEVM</option>
+        <option value="somnia">Somnia</option>
         <option value="monad">Monad</option>
+        <option value="megaeth">MegaETH</option>
+        <option value="ink">Ink</option>
+        <option value="robinhood">Robinhood Chain</option>
         <option value="arc">Arc</option>
       </select>
       <select id="dropsTypeFilter" class="field-select" onchange="loadDropsList()">
+        <option value="all">همه (فعال + آینده + تازه)</option>
         <option value="featured">فعال / ویژه (Featured)</option>
         <option value="upcoming">آینده (Upcoming)</option>
         <option value="recently_minted">تازه مینت‌شده (Recently Minted)</option>
@@ -674,6 +691,10 @@ details.debug-box pre {
     <div id="dropsGrid" class="drops-grid">
       <div class="empty-hint" style="grid-column:1/-1;">در حال دریافت لیست دراپ‌ها...</div>
     </div>
+    <details class="debug-box" style="margin-top:12px;">
+      <summary>مشاهده پاسخ خام لیست دراپ‌ها (Debug)</summary>
+      <pre id="dropsRawJsonView"></pre>
+    </details>
   </section>
 
 </div>
@@ -1413,6 +1434,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSavedWallets();
   initTelegramUI();
   renderWatchList();
+  loadOpenSeaChains();
   loadDropsList();
   setInterval(() => checkWatchedDrops(false), 60000);
 });
@@ -2176,6 +2198,35 @@ async function checkWatchedDrops(manual = false) {
 }
 
 // ---------------------------------------------------------------------
+// بارگذاری زنده تمام شبکه‌های پشتیبانی‌شده از OpenSea (/api/chains)
+// ---------------------------------------------------------------------
+async function loadOpenSeaChains() {
+  try {
+    const res = await fetch("/api/chains");
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data?.chains) ? data.chains : (Array.isArray(data) ? data : []);
+    if (!list.length) return;
+
+    const sel = document.getElementById("dropsChainFilter");
+    const prev = sel.value;
+    sel.innerHTML = '<option value="">همه شبکه‌ها</option>';
+    const seen = new Set();
+    list.forEach((c) => {
+      const slug = (typeof c === "string" ? c : pick(c, "chain", "identifier", "slug", "name") || "").toLowerCase();
+      if (!slug || seen.has(slug)) return;
+      seen.add(slug);
+      const label = (typeof c === "object" && (pick(c, "name", "display_name") || "")) || chainMeta(slug).chainName || slug;
+      const opt = document.createElement("option");
+      opt.value = slug;
+      opt.textContent = label;
+      sel.appendChild(opt);
+    });
+    if (prev) sel.value = prev;
+  } catch {}
+}
+
+// ---------------------------------------------------------------------
 // لیست دراپ‌های فعال / آینده OpenSea
 // ---------------------------------------------------------------------
 let lastLoadedDrops = [];
@@ -2189,12 +2240,14 @@ async function loadDropsList() {
   btn.disabled = true;
   statusEl.innerText = "در حال دریافت...";
 
-  const params = new URLSearchParams({ type, limit: "24" });
+  const params = new URLSearchParams({ type, limit: "100" });
   if (chain) params.set("chains", chain);
 
   try {
     const res = await fetch(`/api/drops?${params.toString()}`);
     const data = await res.json();
+    const rawView = document.getElementById("dropsRawJsonView");
+    if (rawView) rawView.textContent = JSON.stringify(data, null, 2);
     if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
 
     const rawDrops = Array.isArray(data?.drops) ? data.drops : (Array.isArray(data) ? data : []);
