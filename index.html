@@ -574,8 +574,11 @@ const SEADROP_ADDRESS = "0x00005EA00Ac477B1030CE78506496e8C2dE24bf5";
 const SEADROP_ABI = [
   "function getPublicDrop(address nftContract) view returns (uint80 mintPrice, uint48 startTime, uint48 endTime, uint16 maxTotalMintableByWallet, uint16 feeBps, bool restrictFeeRecipients)",
   "function getAllowedFeeRecipients(address nftContract) view returns (address[])",
-  "function getMintStats(address nftContract, address minter) view returns (uint256 minterNumMinted, uint256 currentTotalSupply, uint256 maxSupply)",
   "function mintPublic(address nftContract, address feeRecipient, address minterIfNotPayer, uint256 quantity) payable",
+];
+// تابع getMintStats روی خودِ قرارداد NFT (ERC721SeaDrop) قرار دارد، نه روی singleton SeaDrop
+const NFT_SEADROP_ABI = [
+  "function getMintStats(address minter) view returns (uint256 minterNumMinted, uint256 currentTotalSupply, uint256 maxSupply)",
 ];
 
 // خطاهای رایج قرارداد SeaDrop برای نمایش پیام خوانا
@@ -840,8 +843,8 @@ async function fetchOnChainPublicDrop(chainKey, nftContract) {
 
 async function fetchOnChainMintStats(chainKey, nftContract, minter) {
   return callOnChainWithFallback(chainKey, async (rpc) => {
-    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, rpc);
-    const stats = await seadrop.getMintStats(nftContract, minter);
+    const nft = new ethers.Contract(nftContract, NFT_SEADROP_ABI, rpc);
+    const stats = await nft.getMintStats(minter);
     return {
       minterNumMinted: stats.minterNumMinted.toNumber(),
       currentTotalSupply: stats.currentTotalSupply.toNumber(),
@@ -1523,19 +1526,19 @@ function translateEligibilityError(status, data) {
     return { kind: "error", badge: "⏱️ ریت‌لیمیت", reason: "محدودیت سرعت OpenSea (429) — کمی صبر کنید و دوباره امتحان کنید." };
   }
   if (code.includes("NOT_ON_ALLOWLIST") || /allowlist|whitelist|not eligible|not allowed|proof/i.test(rawMsg)) {
-    return { kind: "ineligible", badge: "❌ در لیست سفید نیست", reason: rawMsg || "این ولت در Allowlist فاز انتخابی قرار ندارد." };
+    return { kind: "ineligible", badge: "❌ در هیچ فازی نیست", reason: rawMsg || "این ولت در Allowlist فازهای فعال فعلی قرار ندارد." };
   }
   if (code.includes("WALLET_LIMIT") || code.includes("EXCEEDS") || /limit|already minted|max.*wallet/i.test(rawMsg)) {
     return { kind: "ineligible", badge: "⚠️ سقف ولت پر شده", reason: rawMsg || "سقف مجاز مینت این ولت قبلاً تکمیل شده است." };
   }
   if (/not active|not live|ended|upcoming|no active stage|stage.*closed/i.test(rawMsg) || code.includes("STAGE_NOT")) {
-    return { kind: "ineligible", badge: "⏳ فاز فعال نیست", reason: rawMsg || "فاز انتخابی هم‌اکنون باز نیست." };
+    return { kind: "ineligible", badge: "⏳ فاز فعال نیست", reason: rawMsg || "در این لحظه فازی برای این ولت باز نیست." };
   }
   if (code.includes("UNSUPPORTED_DROP_TYPE")) {
     return { kind: "error", badge: "🚫 غیرقابل‌بررسی", reason: rawMsg || "این نوع دراپ توسط OpenSea API پشتیبانی نمی‌شود." };
   }
   if (status === 422) {
-    return { kind: "ineligible", badge: "❌ غیرواجد شرایط", reason: rawMsg || "شرایط مینت برای این ولت برقرار نیست." };
+    return { kind: "ineligible", badge: "❌ در هیچ فازی نیست", reason: rawMsg || "این ولت در هیچ‌کدام از فازهای فعال واجد شرایط نیست." };
   }
   return { kind: "error", badge: `⚠️ خطا (${status})`, reason: rawMsg || "خطای نامشخص" };
 }
@@ -1589,12 +1592,16 @@ async function checkEligibility() {
           const priceStr = valWei !== undefined
             ? trimZeros(ethers.utils.formatUnits(ethers.BigNumber.from(valWei), meta.decimals)) + " " + meta.symbol
             : "";
-          const stageLabel = data?.stage_type ? `فاز: ${data.stage_type}` : "";
+          // پیدا کردن نام دقیق فاز از روی stage_uuid یا stage_type
+          const matchedStage = (currentDrop?.stages || []).find(
+            (s) => data?.stage_uuid && s.stageUuid && s.stageUuid === data.stage_uuid
+          );
+          const stageName = matchedStage?.label || data?.stage_type || "فاز فعال";
           wlResultsState[i] = {
             addr,
             status: "eligible",
-            badge: "✅ واجد شرایط",
-            reason: [stageLabel, priceStr ? `هزینه: ${priceStr}` : ""].filter(Boolean).join(" • ") || "آماده ساخت تراکنش مینت",
+            badge: `✅ ${stageName}`,
+            reason: [`واجد شرایط در فاز «${stageName}»`, priceStr ? `هزینه: ${priceStr}` : ""].filter(Boolean).join(" • "),
             extra: "",
           };
         } else {
@@ -1663,11 +1670,14 @@ async function checkOnChainStats() {
         extra: "",
       };
     } catch (err) {
+      const isCallRevert = err?.code === "CALL_EXCEPTION";
       wlResultsState[i] = {
         addr,
         status: "error",
-        badge: "⚠️ خطای RPC",
-        reason: err.message || "خواندن آمار از SeaDrop ناموفق بود",
+        badge: isCallRevert ? "⚠️ غیرپشتیبانی" : "⚠️ خطای RPC",
+        reason: isCallRevert
+          ? "این قرارداد از تابع استاندارد SeaDrop (getMintStats) پشتیبانی نمی‌کند. برای بررسی الیجیبیلی از دکمه آبی «بررسی الیجیبیلی (OpenSea API)» استفاده کنید."
+          : (err.reason || err.message || "خواندن آمار از قرارداد ناموفق بود"),
         extra: "",
       };
     }
