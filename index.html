@@ -373,6 +373,44 @@ details.debug-box pre {
   text-align: center; color: var(--muted); font-size: 0.84rem;
   padding: 20px; border: 1px dashed var(--border); border-radius: var(--radius-sm);
 }
+
+/* Telegram alerts */
+.tg-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;
+  margin-bottom: 12px;
+}
+.field-label { display: block; font-size: 0.77rem; color: var(--muted); margin-bottom: 5px; }
+.field-input, .field-select {
+  width: 100%; background: #080d16; border: 1px solid var(--border);
+  color: var(--text); border-radius: 8px; padding: 9px 11px;
+  font-size: 0.84rem; font-family: inherit; outline: none;
+}
+.field-input.ltr { direction: ltr; text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.field-input:focus, .field-select:focus { border-color: var(--blue); }
+.watch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.watch-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #080d16; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 9px 12px; font-size: 0.82rem;
+}
+
+/* Drops explorer */
+.drops-controls {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px;
+}
+.drops-controls .field-select { width: auto; min-width: 170px; }
+.drops-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
+}
+.drop-card {
+  background: var(--card-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: 0.15s ease;
+}
+.drop-card:hover { border-color: var(--border-hover); }
+.drop-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.drop-card-title { font-weight: 800; font-size: 0.94rem; line-height: 1.4; }
+.drop-card-meta { font-size: 0.78rem; color: var(--muted); line-height: 1.55; }
+.drop-card-actions { display: flex; gap: 6px; margin-top: auto; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -434,7 +472,8 @@ details.debug-box pre {
           <a id="openseaLink" href="#" target="_blank" rel="noopener" class="pill pill-blue" style="text-decoration:none;">OpenSea ↗</a>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-ghost btn-sm" id="heroWatchBtn" onclick="toggleWatchCurrentDrop()">🔔 خبر تلگرام</button>
         <span id="networkBadge" class="pill pill-blue">—</span>
         <span id="seadropBadge" class="pill">—</span>
       </div>
@@ -527,7 +566,9 @@ details.debug-box pre {
         <option value="">فاز فعال فعلی (خودکار توسط OpenSea)</option>
       </select>
       <button class="btn btn-ghost btn-sm" type="button" onclick="appendConnectedWallet()">+ افزودن ولت متصل</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="saveWalletsNow()">💾 ذخیره ولت‌ها</button>
       <button class="btn btn-ghost btn-sm" type="button" onclick="clearWlList()">پاک کردن لیست</button>
+      <span id="wlSavedHint" style="font-size:0.75rem;color:#86efac;"></span>
     </div>
 
     <textarea id="wlAddresses" class="wl-textarea" placeholder="هر آدرس در یک خط یا با کاما جدا شده:&#10;0x1234...&#10;0xabcd..." oninput="updateWlInputCount()"></textarea>
@@ -547,6 +588,92 @@ details.debug-box pre {
     </div>
 
     <div class="wl-results" id="wlResults"></div>
+  </section>
+
+  <!-- بخش نوتیفیکیشن تلگرام -->
+  <section class="card" id="telegramBox">
+    <h3 class="section-title">
+      <span>🔔 نوتیفیکیشن تلگرام برای دراپ‌ها</span>
+      <span id="tgStatusBadge" class="pill">تنظیم نشده</span>
+    </h3>
+    <div style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;line-height:1.6;">
+      تنظیمات فقط روی مرورگر خودتان (<span class="mono">localStorage</span>) ذخیره می‌شود. می‌توانید از
+      <span class="mono">@BotFather</span> یک ربات بسازید و <strong>Bot Token</strong> و <strong>Chat ID</strong> خودتان را وارد کنید.
+      (اگر روی Cloudflare Pages متغیرهای <span class="mono">TELEGRAM_BOT_TOKEN</span> و <span class="mono">TELEGRAM_CHAT_ID</span> ست شده باشد، می‌توانید این دو فیلد را خالی بگذارید.)
+    </div>
+    <div class="tg-grid">
+      <div>
+        <label class="field-label" for="tgBotToken">Bot Token</label>
+        <input id="tgBotToken" type="password" class="field-input ltr" placeholder="123456:ABC-DEF..." />
+      </div>
+      <div>
+        <label class="field-label" for="tgChatId">Chat ID</label>
+        <input id="tgChatId" type="text" class="field-input ltr" placeholder="123456789 یا @channel" />
+      </div>
+      <div>
+        <label class="field-label" for="tgLeadMins">زمان خبر قبل از شروع فاز</label>
+        <select id="tgLeadMins" class="field-select">
+          <option value="5">۵ دقیقه قبل</option>
+          <option value="10">۱۰ دقیقه قبل</option>
+          <option value="15">۱۵ دقیقه قبل</option>
+          <option value="30">۳۰ دقیقه قبل</option>
+          <option value="60">۶۰ دقیقه قبل</option>
+        </select>
+      </div>
+    </div>
+    <div class="wl-actions" style="margin-top:0;">
+      <button class="btn btn-primary btn-sm" type="button" onclick="saveTelegramConfig()">💾 ذخیره تنظیمات</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="sendTelegramTest()">📨 ارسال پیام تست</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;cursor:pointer;margin-right:6px;">
+        <input type="checkbox" id="tgEnabledToggle" onchange="saveTelegramConfig(true)" />
+        ارسال خودکار برای دراپ‌های نشان‌شده
+      </label>
+      <span id="tgFeedback" style="font-size:0.78rem;color:var(--muted);"></span>
+    </div>
+
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <strong style="font-size:0.85rem;">دراپ‌های زیر نظر (Watchlist)</strong>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="checkWatchedDrops(true)">بررسی الان</button>
+      </div>
+      <div id="watchListContainer" class="watch-list">
+        <div class="empty-hint" style="padding:12px;">هنوز دراپی اضافه نکرده‌اید. از بالای صفحه یا لیست دراپ‌های پایین دکمه «🔔 خبر تلگرام» را بزنید.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- لیست دراپ‌های فعال OpenSea -->
+  <section class="card" id="dropsExplorer">
+    <h3 class="section-title">
+      <span>🌐 لیست دراپ‌های OpenSea</span>
+      <span id="dropsCountBadge" class="pill">—</span>
+    </h3>
+    <div class="drops-controls">
+      <select id="dropsChainFilter" class="field-select" onchange="loadDropsList()">
+        <option value="">همه شبکه‌ها</option>
+        <option value="ethereum">Ethereum</option>
+        <option value="base">Base</option>
+        <option value="polygon">Polygon</option>
+        <option value="arbitrum">Arbitrum</option>
+        <option value="optimism">Optimism</option>
+        <option value="avalanche">Avalanche</option>
+        <option value="zora">Zora</option>
+        <option value="blast">Blast</option>
+        <option value="robinhood">Robinhood Chain</option>
+        <option value="monad">Monad</option>
+        <option value="arc">Arc</option>
+      </select>
+      <select id="dropsTypeFilter" class="field-select" onchange="loadDropsList()">
+        <option value="featured">فعال / ویژه (Featured)</option>
+        <option value="upcoming">آینده (Upcoming)</option>
+        <option value="recently_minted">تازه مینت‌شده (Recently Minted)</option>
+      </select>
+      <button id="dropsLoadBtn" class="btn btn-primary btn-sm" type="button" onclick="loadDropsList()">🔄 بارگذاری لیست</button>
+      <span id="dropsStatus" style="font-size:0.78rem;color:var(--muted);"></span>
+    </div>
+    <div id="dropsGrid" class="drops-grid">
+      <div class="empty-hint" style="grid-column:1/-1;">در حال دریافت لیست دراپ‌ها...</div>
+    </div>
   </section>
 
 </div>
@@ -974,6 +1101,7 @@ async function loadDropFromInput(fresh = false) {
     renderSchedule();
     populateWlStageSelect();
     pickInitialStage();
+    updateHeroWatchButton();
 
     if (onChainRefreshTimer) clearInterval(onChainRefreshTimer);
     if (currentDrop.contract) {
@@ -1239,6 +1367,15 @@ function tickCountdown(stage) {
         body: `${currentDrop?.name || "دراپ"} — فاز ${stage.label} تا ${mins} دقیقه دیگر شروع می‌شود.`,
       });
     }
+    const tgCfg = loadTgConfig();
+    if (tgCfg.enabled) {
+      const mins = Math.ceil(remaining / 60000);
+      const url = currentDrop?.slug ? `https://opensea.io/collection/${currentDrop.slug}/overview` : "";
+      sendTelegramMessage(
+        `⏰ یادآوری مینت\n\nکالکشن: ${currentDrop?.name || currentSlug}\nفاز: ${stage.label}\nشروع تا: ${mins} دقیقه دیگر\n${url}`,
+        true
+      );
+    }
   }
 }
 
@@ -1273,6 +1410,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("rawInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") loadDropFromInput(false);
   });
+  initSavedWallets();
+  initTelegramUI();
+  renderWatchList();
+  loadDropsList();
+  setInterval(() => checkWatchedDrops(false), 60000);
 });
 
 // ---------------------------------------------------------------------
@@ -1494,11 +1636,40 @@ function parseWalletList(raw) {
   return { valid, invalidCount };
 }
 
+const SAVED_WALLETS_KEY = "osMinter_savedWallets_v1";
+let walletSaveTimer = null;
+
+function initSavedWallets() {
+  const saved = localStorage.getItem(SAVED_WALLETS_KEY) || "";
+  if (saved) {
+    document.getElementById("wlAddresses").value = saved;
+    updateWlInputCount();
+    const hint = document.getElementById("wlSavedHint");
+    if (hint) hint.innerText = "ولت‌های ذخیره‌شده بازیابی شد ✓";
+  }
+}
+
+function saveWalletsNow() {
+  const val = document.getElementById("wlAddresses").value;
+  localStorage.setItem(SAVED_WALLETS_KEY, val);
+  const hint = document.getElementById("wlSavedHint");
+  if (hint) {
+    hint.innerText = "ذخیره شد ✓";
+    setTimeout(() => { if (hint.innerText === "ذخیره شد ✓") hint.innerText = ""; }, 2200);
+  }
+}
+
 function updateWlInputCount() {
-  const { valid, invalidCount } = parseWalletList(document.getElementById("wlAddresses").value);
+  const raw = document.getElementById("wlAddresses").value;
+  const { valid, invalidCount } = parseWalletList(raw);
   document.getElementById("wlCountBadge").innerText = invalidCount
     ? `${valid.length} معتبر / ${invalidCount} نامعتبر`
     : `${valid.length} آدرس`;
+  // ذخیره خودکار با تاخیر کوتاه تا بعد از رفرش ولت‌ها نپرند
+  clearTimeout(walletSaveTimer);
+  walletSaveTimer = setTimeout(() => {
+    localStorage.setItem(SAVED_WALLETS_KEY, raw);
+  }, 300);
 }
 
 function appendConnectedWallet() {
@@ -1507,11 +1678,13 @@ function appendConnectedWallet() {
   if (!ta.value.toLowerCase().includes(userAddress.toLowerCase())) {
     ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + userAddress;
     updateWlInputCount();
+    saveWalletsNow();
   }
 }
 
 function clearWlList() {
   document.getElementById("wlAddresses").value = "";
+  localStorage.removeItem(SAVED_WALLETS_KEY);
   wlResultsState = [];
   document.getElementById("wlResults").innerHTML = "";
   document.getElementById("wlSummary").style.display = "none";
@@ -1761,6 +1934,334 @@ async function copyEligible() {
     await navigator.clipboard.writeText(elig.join("\n"));
     showStatus(`${elig.length} آدرس واجد شرایط کپی شد.`, "success");
   } catch {}
+}
+
+// ---------------------------------------------------------------------
+// تلگرام و لیست دراپ‌های زیر نظر (Watchlist)
+// ---------------------------------------------------------------------
+const TG_CONFIG_KEY = "osMinter_tgConfig_v1";
+const WATCHLIST_KEY = "osMinter_watchlist_v1";
+const SENT_ALERTS_KEY = "osMinter_sentAlerts_v1";
+
+function loadTgConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(TG_CONFIG_KEY) || "{}") || {};
+  } catch { return {}; }
+}
+
+function initTelegramUI() {
+  const cfg = loadTgConfig();
+  document.getElementById("tgBotToken").value = cfg.botToken || "";
+  document.getElementById("tgChatId").value = cfg.chatId || "";
+  document.getElementById("tgLeadMins").value = String(cfg.leadMins || 10);
+  document.getElementById("tgEnabledToggle").checked = Boolean(cfg.enabled);
+  updateTgStatusBadge(cfg);
+}
+
+function updateTgStatusBadge(cfg) {
+  const badge = document.getElementById("tgStatusBadge");
+  if (cfg.enabled) {
+    badge.className = "pill pill-green";
+    badge.innerText = "فعال";
+  } else if (cfg.botToken && cfg.chatId) {
+    badge.className = "pill pill-amber";
+    badge.innerText = "خاموش";
+  } else {
+    badge.className = "pill";
+    badge.innerText = "تنظیم نشده";
+  }
+}
+
+function saveTelegramConfig(silent = false) {
+  const cfg = {
+    botToken: document.getElementById("tgBotToken").value.trim(),
+    chatId: document.getElementById("tgChatId").value.trim(),
+    leadMins: Number(document.getElementById("tgLeadMins").value) || 10,
+    enabled: document.getElementById("tgEnabledToggle").checked,
+  };
+  localStorage.setItem(TG_CONFIG_KEY, JSON.stringify(cfg));
+  updateTgStatusBadge(cfg);
+  const fb = document.getElementById("tgFeedback");
+  if (fb && !silent) {
+    fb.style.color = "#86efac";
+    fb.innerText = "تنظیمات تلگرام ذخیره شد ✓";
+    setTimeout(() => { if (fb.innerText.includes("ذخیره")) fb.innerText = ""; }, 2500);
+  }
+}
+
+async function sendTelegramMessage(text, silent = false) {
+  const cfg = loadTgConfig();
+  const fb = document.getElementById("tgFeedback");
+  try {
+    const res = await fetch("/api/telegram", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        botToken: cfg.botToken || undefined,
+        chatId: cfg.chatId || undefined,
+        text,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    if (!silent && fb) {
+      fb.style.color = "#86efac";
+      fb.innerText = "پیام به تلگرام ارسال شد ✓";
+    }
+    return true;
+  } catch (err) {
+    if (!silent && fb) {
+      fb.style.color = "#fca5a5";
+      fb.innerText = "خطا در ارسال به تلگرام: " + err.message;
+    }
+    return false;
+  }
+}
+
+async function sendTelegramTest() {
+  saveTelegramConfig(true);
+  const fb = document.getElementById("tgFeedback");
+  fb.style.color = "var(--muted)";
+  fb.innerText = "در حال ارسال پیام تست...";
+  await sendTelegramMessage(
+    "✅ اتصال OpenSea Precision Minter به تلگرام برقرار شد!\nاز این به بعد برای دراپ‌های زیر نظر به شما خبر داده می‌شود."
+  );
+}
+
+function loadWatchList() {
+  try {
+    const list = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
+function saveWatchList(list) {
+  localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list));
+  renderWatchList();
+  updateHeroWatchButton();
+}
+
+function isWatched(slug) {
+  return loadWatchList().some((item) => item.slug === slug);
+}
+
+function toggleWatchDrop(slug, name, chain) {
+  if (!slug) return;
+  let list = loadWatchList();
+  if (list.some((x) => x.slug === slug)) {
+    list = list.filter((x) => x.slug !== slug);
+    showStatus(`«${name || slug}» از لیست خبر تلگرام حذف شد.`, "info");
+  } else {
+    list.push({ slug, name: name || slug, chain: chain || "ethereum", addedAt: Date.now() });
+    showStatus(`«${name || slug}» به لیست خبر تلگرام اضافه شد.`, "success");
+  }
+  saveWatchList(list);
+  renderDropsGrid(lastLoadedDrops);
+}
+
+function toggleWatchCurrentDrop() {
+  if (!currentDrop?.slug) return;
+  toggleWatchDrop(currentDrop.slug, currentDrop.name, currentDrop.chain);
+}
+
+function updateHeroWatchButton() {
+  const btn = document.getElementById("heroWatchBtn");
+  if (!btn || !currentDrop?.slug) return;
+  if (isWatched(currentDrop.slug)) {
+    btn.className = "btn btn-green btn-sm";
+    btn.innerText = "🔔 در لیست تلگرام ✓";
+  } else {
+    btn.className = "btn btn-ghost btn-sm";
+    btn.innerText = "🔔 خبر تلگرام";
+  }
+}
+
+function renderWatchList() {
+  const container = document.getElementById("watchListContainer");
+  const list = loadWatchList();
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-hint" style="padding:12px;">هنوز دراپی اضافه نکرده‌اید. از بالای صفحه یا لیست دراپ‌های پایین دکمه «🔔 خبر تلگرام» را بزنید.</div>';
+    return;
+  }
+  container.innerHTML = "";
+  list.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "watch-item";
+    const meta = chainMeta(item.chain);
+    row.innerHTML = `
+      <div>
+        <strong>${escapeHtml(item.name)}</strong>
+        <span class="pill" style="margin-right:6px;font-size:0.7rem;">${escapeHtml(meta.chainName)}</span>
+        <div class="mono" style="font-size:0.72rem;color:var(--muted);margin-top:2px;">${escapeHtml(item.slug)}</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="selectDropFromExplorer('${escapeHtml(item.slug)}')">باز کردن</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleWatchDrop('${escapeHtml(item.slug)}','${escapeHtml(item.name)}','${escapeHtml(item.chain)}')">حذف</button>
+      </div>`;
+    container.appendChild(row);
+  });
+}
+
+function loadSentAlerts() {
+  try { return JSON.parse(localStorage.getItem(SENT_ALERTS_KEY) || "{}") || {}; }
+  catch { return {}; }
+}
+
+function markAlertSent(key) {
+  const map = loadSentAlerts();
+  map[key] = Date.now();
+  localStorage.setItem(SENT_ALERTS_KEY, JSON.stringify(map));
+}
+
+async function checkWatchedDrops(manual = false) {
+  const cfg = loadTgConfig();
+  const list = loadWatchList();
+  if (!list.length) {
+    if (manual) {
+      const fb = document.getElementById("tgFeedback");
+      fb.style.color = "var(--muted)";
+      fb.innerText = "دراپی در لیست Watchlist نیست.";
+    }
+    return;
+  }
+  if (!cfg.enabled && !manual) return;
+
+  const leadMs = (Number(cfg.leadMins) || 10) * 60 * 1000;
+  const sent = loadSentAlerts();
+  let notified = 0;
+
+  for (const item of list) {
+    try {
+      const res = await fetch(`/api/drop?slug=${encodeURIComponent(item.slug)}`);
+      if (!res.ok) continue;
+      const raw = await res.json();
+      const d = normalizeDrop(raw);
+      const now = Date.now();
+      for (const stage of d.stages) {
+        const alertKey = `${item.slug}:${stage.key}:${stage.startMs || "live"}`;
+        if (sent[alertKey]) continue;
+
+        const isAboutToStart = stage.startMs && stage.startMs > now && stage.startMs - now <= leadMs;
+        const isLive = stage.status === "Live now";
+        if (isAboutToStart || isLive) {
+          const timeText = isAboutToStart
+            ? `شروع تا ${Math.ceil((stage.startMs - now) / 60000)} دقیقه دیگر`
+            : "هم‌اکنون فعال (LIVE) است! ⚡";
+          const msg = [
+            isLive ? "🟢 دراپ فعال شد!" : "⏰ یادآوری شروع دراپ!",
+            `کالکشن: ${d.name}`,
+            `شبکه: ${chainMeta(d.chain).chainName}`,
+            `فاز: ${stage.label}`,
+            `قیمت: ${stage.priceInfo.display}`,
+            `وضعیت: ${timeText}`,
+            `https://opensea.io/collection/${d.slug}/overview`,
+          ].join("\n");
+          const ok = await sendTelegramMessage(msg, true);
+          if (ok) {
+            markAlertSent(alertKey);
+            notified++;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  if (manual) {
+    const fb = document.getElementById("tgFeedback");
+    fb.style.color = "#86efac";
+    fb.innerText = notified > 0
+      ? `${notified} پیام تلگرام ارسال شد ✓`
+      : "بررسی انجام شد — الان آلرت جدیدی برای ارسال نبود.";
+  }
+}
+
+// ---------------------------------------------------------------------
+// لیست دراپ‌های فعال / آینده OpenSea
+// ---------------------------------------------------------------------
+let lastLoadedDrops = [];
+
+async function loadDropsList() {
+  const chain = document.getElementById("dropsChainFilter").value;
+  const type = document.getElementById("dropsTypeFilter").value;
+  const btn = document.getElementById("dropsLoadBtn");
+  const statusEl = document.getElementById("dropsStatus");
+  const grid = document.getElementById("dropsGrid");
+  btn.disabled = true;
+  statusEl.innerText = "در حال دریافت...";
+
+  const params = new URLSearchParams({ type, limit: "24" });
+  if (chain) params.set("chains", chain);
+
+  try {
+    const res = await fetch(`/api/drops?${params.toString()}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+
+    const rawDrops = Array.isArray(data?.drops) ? data.drops : (Array.isArray(data) ? data : []);
+    lastLoadedDrops = rawDrops;
+    renderDropsGrid(rawDrops);
+    document.getElementById("dropsCountBadge").innerText = `${rawDrops.length} دراپ`;
+    statusEl.innerText = rawDrops.length ? "بروز شد ✓" : "دراپی برای این فیلتر پیدا نشد.";
+  } catch (err) {
+    grid.innerHTML = `<div class="empty-hint" style="grid-column:1/-1;color:#fca5a5;">خطا در دریافت لیست دراپ‌ها: ${escapeHtml(err.message)}</div>`;
+    statusEl.innerText = "خطا";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderDropsGrid(rawDrops) {
+  const grid = document.getElementById("dropsGrid");
+  if (!rawDrops || !rawDrops.length) {
+    grid.innerHTML = '<div class="empty-hint" style="grid-column:1/-1;">دراپی برای این شبکه/فیلتر پیدا نشد.</div>';
+    return;
+  }
+  grid.innerHTML = "";
+  rawDrops.forEach((raw) => {
+    const slug = pick(raw, "collection_slug", "collectionSlug", "slug") || "";
+    const name = pick(raw, "collection_name", "collectionName", "name") || slug || "Drop";
+    const chain = (pick(raw, "chain", "chain_identifier") || "ethereum").toLowerCase();
+    const meta = chainMeta(chain);
+    const active = pick(raw, "active_stage", "activeStage");
+    const next = pick(raw, "next_stage", "nextStage");
+    const stageObj = active || next;
+    const stageLabel = stageObj ? (pick(stageObj, "label", "name") || "Stage") : "";
+    const priceInfo = stageObj ? parsePrice(pick(stageObj, "price"), meta.symbol, meta.decimals) : null;
+    const startMs = stageObj ? parseTimestampMs(pick(stageObj, "start_time", "startTime")) : null;
+    const watched = isWatched(slug);
+
+    const statusBadge = active
+      ? '<span class="pill pill-green" style="font-size:0.7rem;">فعال الآن</span>'
+      : next
+      ? '<span class="pill pill-amber" style="font-size:0.7rem;">آینده</span>'
+      : '<span class="pill" style="font-size:0.7rem;">—</span>';
+
+    const card = document.createElement("div");
+    card.className = "drop-card";
+    card.innerHTML = `
+      <div class="drop-card-top">
+        <div class="drop-card-title">${escapeHtml(name)}</div>
+        ${statusBadge}
+      </div>
+      <div class="drop-card-meta">
+        <div>شبکه: <strong>${escapeHtml(meta.chainName)}</strong></div>
+        ${stageLabel ? `<div>فاز: ${escapeHtml(stageLabel)}</div>` : ""}
+        ${priceInfo ? `<div>قیمت: <span class="mono">${escapeHtml(priceInfo.display)}</span></div>` : ""}
+        ${startMs && !active ? `<div>شروع: ${escapeHtml(formatDateFa(startMs))}</div>` : ""}
+      </div>
+      <div class="drop-card-actions">
+        <button class="btn btn-primary btn-sm" ${slug ? "" : "disabled"} onclick="selectDropFromExplorer('${escapeHtml(slug)}')">انتخاب و بررسی</button>
+        <button class="btn ${watched ? "btn-green" : "btn-ghost"} btn-sm" ${slug ? "" : "disabled"} onclick="toggleWatchDrop('${escapeHtml(slug)}','${escapeHtml(name)}','${escapeHtml(chain)}')">${watched ? "🔔 در لیست" : "🔔 تلگرام"}</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function selectDropFromExplorer(slug) {
+  if (!slug) return;
+  document.getElementById("rawInput").value = slug;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  loadDropFromInput(false);
 }
 </script>
 </body>
