@@ -4,895 +4,1763 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>OpenSea Precision Minter ⚡</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 <style>
 :root {
-  --bg: #0b0e14;
-  --card: #161b22;
-  --border: #30363d;
+  --bg: #070b12;
+  --bg-accent: radial-gradient(circle at 15% 0%, rgba(47,129,247,0.14), transparent 45%),
+               radial-gradient(circle at 85% 10%, rgba(35,134,54,0.10), transparent 40%);
+  --card: #0f1623;
+  --card-2: #141d2e;
+  --border: #253047;
+  --border-hover: #3b4f73;
   --text: #e6edf3;
-  --muted: #8b949e;
-  --blue: #2f81f7;
-  --green: #238636;
-  --tag-live: #238636;
-  --tag-ended: #30363d;
+  --muted: #93a1b8;
+  --blue: #3b82f6;
+  --blue-hover: #2563eb;
+  --blue-soft: rgba(59,130,246,0.14);
+  --green: #22c55e;
+  --green-dark: #15803d;
+  --green-soft: rgba(34,197,94,0.14);
+  --amber: #f59e0b;
+  --amber-soft: rgba(245,158,11,0.14);
+  --red: #ef4444;
+  --red-soft: rgba(239,68,68,0.14);
+  --radius: 14px;
+  --radius-sm: 10px;
 }
+
+* { box-sizing: border-box; }
+
 body {
-  font-family: system-ui, -apple-system, sans-serif;
-  background: var(--bg);
+  font-family: "Vazirmatn", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  background-image: var(--bg-accent);
+  background-attachment: fixed;
   color: var(--text);
   margin: 0;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  padding: 20px 16px 48px;
+  min-height: 100vh;
 }
-.wrapper { width: 100%; max-width: 1100px; }
+
+.wrapper { width: 100%; max-width: 1140px; margin: 0 auto; }
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Header */
 .top-bar {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
-  flex-wrap: wrap; gap: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 }
-.btn { border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.9rem; }
-.btn-connect { background: var(--green); color: #fff; }
-.btn-connect:hover { background: #2ea043; }
-.search-box {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  display: grid; place-items: center; font-size: 1.3rem;
+  box-shadow: 0 6px 20px rgba(37,99,235,0.35);
 }
-.search-row { display: flex; gap: 10px; }
-.search-box input {
-  flex: 1; background: #0d1117; border: 1px solid var(--border); color: #fff;
-  padding: 12px 14px; border-radius: 8px; font-size: 0.9rem; outline: none; font-family: monospace;
-}
-.search-box input:focus { border-color: var(--blue); }
-.search-box button {
-  background: var(--blue); color: #fff; border: none; padding: 12px 20px;
-  border-radius: 8px; font-weight: bold; cursor: pointer; white-space: nowrap;
-}
-.search-box button:disabled { background: #21262d; color: var(--muted); cursor: not-allowed; }
-.drop-hero {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 18px; margin-bottom: 20px; display: flex; align-items: center;
-  justify-content: space-between; gap: 12px; flex-wrap: wrap;
-}
-.network-pill {
-  font-size: 0.8rem; padding: 4px 10px; border-radius: 6px; font-weight: bold;
-  background: #21262d; color: #58a6ff; border: 1px solid #30363d;
-}
-.main-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
-@media (max-width: 800px) { .main-grid { grid-template-columns: 1fr; } }
-.schedule-box { display: flex; flex-direction: column; gap: 12px; }
-.stage-item {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 16px; cursor: pointer; transition: 0.2s;
-}
-.stage-item:hover, .stage-item.selected { border-color: var(--blue); background: #1a202c; }
-.stage-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.stage-title-wrap { display: flex; align-items: center; gap: 8px; }
-.stage-name { font-size: 1.05rem; font-weight: bold; }
-.stage-type { font-size: 0.8rem; color: var(--muted); }
-.stage-badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 12px; font-weight: bold; }
-.badge-ended { background: var(--tag-ended); color: var(--muted); }
-.badge-live { background: var(--tag-live); color: #fff; }
-.badge-upcoming { background: #3d3200; color: #e3b341; }
-.stage-time { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
-.stage-foot {
-  display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px;
-  border-top: 1px solid #21262d; font-size: 0.85rem;
-}
-.mint-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; height: fit-content; }
-.info-row { display: flex; justify-content: space-between; margin: 10px 0; font-size: 0.9rem; }
-.info-row span:first-child { color: var(--muted); }
-.info-row span:last-child { font-weight: bold; font-family: monospace; }
-.qty-input {
-  width: 100%; padding: 10px; background: #0d1117; border: 1px solid var(--border);
-  border-radius: 6px; color: #fff; box-sizing: border-box; margin-top: 6px;
-  text-align: center; font-size: 1rem;
-}
-.btn-mint {
-  width: 100%; padding: 14px; background: var(--blue); color: white; border: none;
-  border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 14px; font-size: 1rem;
-}
-.btn-mint:disabled { background: #21262d; color: var(--muted); cursor: not-allowed; }
-#status {
-  margin-top: 16px; padding: 12px; border-radius: 8px; font-size: 0.85rem;
-  display: none; word-break: break-all;
-}
-.success { background: #1b472c; color: #7ee787; }
-.error { background: #4c1d24; color: #ff7b72; }
-.info { background: #1f3557; color: #79c0ff; }
-.empty-hint { color: var(--muted); font-size: 0.85rem; padding: 20px; text-align: center; }
+.brand h1 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.2px; }
+.brand small { color: var(--muted); font-size: 0.8rem; }
 
-.countdown-box {
-  display: none; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 26px 20px; margin-bottom: 20px; text-align: center;
-}
-.countdown-label { color: var(--muted); font-size: 0.9rem; margin-bottom: 10px; }
-.countdown-timer {
-  font-size: 2.6rem; font-weight: 800; font-family: monospace; color: var(--blue);
-  letter-spacing: 2px; direction: ltr; unicode-bidi: bidi-override;
-}
-@media (max-width: 500px) { .countdown-timer { font-size: 1.9rem; } }
-.countdown-sub { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
-.notify-row {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  margin-top: 18px; padding-top: 16px; border-top: 1px solid #21262d;
-}
-.notify-row label { font-size: 0.85rem; color: var(--text); cursor: pointer; }
-.switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.switch-slider {
-  position: absolute; cursor: pointer; inset: 0; background-color: #30363d;
-  transition: 0.2s; border-radius: 24px;
-}
-.switch-slider:before {
-  position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
-  background-color: #fff; transition: 0.2s; border-radius: 50%;
-}
-.switch input:checked + .switch-slider { background-color: var(--green); }
-.switch input:checked + .switch-slider:before { transform: translateX(20px); }
-.notify-status { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
-
-.wl-box {
-  display: none; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 18px; margin-bottom: 20px;
-}
-.wl-box textarea {
-  width: 100%; min-height: 90px; background: #0d1117; border: 1px solid var(--border);
-  color: #fff; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 0.85rem;
-  box-sizing: border-box; resize: vertical; direction: ltr; text-align: left;
-}
-.wl-actions { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
-.wl-actions button {
-  background: var(--blue); color: #fff; border: none; padding: 10px 18px;
-  border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.85rem;
-}
-.wl-actions button:disabled { background: #21262d; color: var(--muted); cursor: not-allowed; }
-.wl-progress { font-size: 0.8rem; color: var(--muted); }
-.wl-results { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-.wl-row {
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 10px 12px;
+.wallet-area { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wallet-pill {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
   font-size: 0.8rem;
 }
-.wl-addr { font-family: monospace; direction: ltr; text-align: left; word-break: break-all; }
-.wl-badge { padding: 3px 10px; border-radius: 12px; font-weight: bold; font-size: 0.75rem; white-space: nowrap; }
-.wl-yes { background: var(--tag-live); color: #fff; }
-.wl-no { background: #4c1d24; color: #ff7b72; }
-.wl-pending { background: #21262d; color: var(--muted); }
-.wl-reason { color: var(--muted); font-size: 0.72rem; margin-top: 3px; }
+.wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+
+/* Buttons */
+.btn {
+  border: 1px solid transparent;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 0.88rem;
+  transition: 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--blue-hover); }
+.btn-green { background: var(--green-dark); color: #fff; }
+.btn-green:hover:not(:disabled) { background: #16a34a; }
+.btn-ghost {
+  background: var(--card-2); color: var(--text); border-color: var(--border);
+}
+.btn-ghost:hover:not(:disabled) { border-color: var(--border-hover); background: #1a263c; }
+.btn-sm { padding: 6px 12px; font-size: 0.78rem; border-radius: 8px; }
+
+/* Card */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+/* Search */
+.search-label { display: block; font-size: 0.83rem; color: var(--muted); margin-bottom: 10px; }
+.search-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.search-input {
+  flex: 1; min-width: 240px;
+  background: #080d16;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  outline: none;
+  direction: ltr;
+  text-align: left;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.search-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+
+/* Status banner */
+#status {
+  display: none;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  margin-bottom: 18px;
+  border: 1px solid transparent;
+  line-height: 1.6;
+  word-break: break-word;
+}
+#status a { color: inherit; text-decoration: underline; font-weight: 700; }
+.status-success { background: var(--green-soft); border-color: rgba(34,197,94,0.35); color: #86efac; }
+.status-error   { background: var(--red-soft);   border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+.status-info    { background: var(--blue-soft);  border-color: rgba(59,130,246,0.35); color: #93c5fd; }
+.status-warn    { background: var(--amber-soft); border-color: rgba(245,158,11,0.35); color: #fcd34d; }
+
+/* Hero */
+.hero {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hero-title { margin: 0 0 6px; font-size: 1.25rem; font-weight: 800; }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 0.76rem; font-weight: 700;
+  background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+}
+.pill-blue { background: var(--blue-soft); color: #93c5fd; border-color: rgba(59,130,246,0.3); }
+.pill-green { background: var(--green-soft); color: #86efac; border-color: rgba(34,197,94,0.3); }
+.pill-amber { background: var(--amber-soft); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
+.pill-red { background: var(--red-soft); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+
+.supply-wrap { display: none; }
+.supply-head {
+  display: flex; justify-content: space-between; font-size: 0.8rem;
+  color: var(--muted); margin-bottom: 6px;
+}
+.progress-bar {
+  width: 100%; height: 8px; border-radius: 999px;
+  background: #080d16; overflow: hidden; border: 1px solid var(--border);
+}
+.progress-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #3b82f6, #22c55e);
+  transition: width 0.35s ease;
+}
+
+/* Countdown */
+.countdown-box { display: none; text-align: center; padding: 22px 18px; }
+.countdown-label { color: var(--muted); font-size: 0.88rem; margin-bottom: 8px; }
+.countdown-timer {
+  font-size: 2.5rem; font-weight: 800; color: var(--blue); letter-spacing: 2px;
+}
+@media (max-width: 520px) { .countdown-timer { font-size: 1.85rem; } }
+.countdown-sub { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
+.notify-row {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.switch { position: relative; display: inline-block; width: 42px; height: 22px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-slider {
+  position: absolute; inset: 0; background: #253047; border-radius: 999px; cursor: pointer; transition: 0.2s;
+}
+.switch-slider:before {
+  content: ""; position: absolute; width: 16px; height: 16px; left: 3px; bottom: 3px;
+  background: #fff; border-radius: 50%; transition: 0.2s;
+}
+.switch input:checked + .switch-slider { background: var(--green-dark); }
+.switch input:checked + .switch-slider:before { transform: translateX(20px); }
+
+/* Main Grid */
+.main-grid {
+  display: none;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+@media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+
+.section-title {
+  margin: 0 0 12px; font-size: 1rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+.schedule-list { display: flex; flex-direction: column; gap: 10px; }
+.stage-item {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.stage-item:hover { border-color: var(--border-hover); }
+.stage-item.selected {
+  border-color: var(--blue);
+  background: #14223a;
+  box-shadow: 0 0 0 2px var(--blue-soft);
+}
+.stage-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stage-name { font-weight: 800; font-size: 0.96rem; }
+.stage-sub { font-size: 0.78rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.stage-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);
+  font-size: 0.82rem;
+}
+
+/* Mint controller */
+.mint-card { position: sticky; top: 16px; margin-bottom: 0; }
+.info-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+  font-size: 0.86rem;
+}
+.info-row:last-of-type { border-bottom: none; }
+.info-row span:first-child { color: var(--muted); }
+.info-row span:last-child { font-weight: 700; text-align: left; }
+
+.mode-select {
+  width: 100%; margin-top: 6px; padding: 9px 10px;
+  background: #080d16; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  font-family: inherit; font-size: 0.83rem; outline: none;
+}
+.mode-select:focus { border-color: var(--blue); }
+
+.qty-row { display: flex; gap: 6px; margin-top: 6px; }
+.qty-btn {
+  width: 40px; height: 40px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+  font-size: 1.1rem; font-weight: 800; cursor: pointer;
+}
+.qty-btn:hover { border-color: var(--border-hover); }
+.qty-input {
+  flex: 1; height: 40px;
+  background: #080d16; border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); text-align: center; font-size: 1rem; font-weight: 700;
+  font-family: ui-monospace, monospace;
+}
+.total-box {
+  display: flex; justify-content: space-between; align-items: center;
+  margin: 14px 0 12px; padding: 12px 14px;
+  background: #080d16; border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.total-box .val { font-size: 1.05rem; font-weight: 800; color: #93c5fd; }
+.btn-mint { width: 100%; padding: 13px; font-size: 0.96rem; }
+
+/* Whitelist / Eligibility Checker */
+.wl-box { display: none; }
+.wl-note {
+  background: rgba(245,158,11,0.08);
+  border: 1px solid rgba(245,158,11,0.28);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  color: #fde68a;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.wl-controls {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px;
+}
+.wl-controls select {
+  background: #080d16; color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 0.82rem;
+  min-width: 210px;
+}
+.wl-textarea {
+  width: 100%; min-height: 110px;
+  background: #080d16; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text); padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84rem; direction: ltr; text-align: left; resize: vertical;
+  outline: none;
+}
+.wl-textarea:focus { border-color: var(--blue); }
+.wl-actions {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px;
+}
+.wl-summary {
+  display: none; gap: 8px; flex-wrap: wrap; align-items: center;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.filter-btn {
+  padding: 5px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+  border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+  cursor: pointer; font-family: inherit;
+}
+.filter-btn.active { background: var(--blue-soft); color: #93c5fd; border-color: rgba(59,130,246,0.45); }
+
+.wl-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.wl-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #080d16; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 10px 12px; font-size: 0.82rem;
+}
+.wl-addr { font-weight: 700; word-break: break-all; }
+.wl-reason { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+.wl-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Debug */
+details.debug-box { margin-top: 12px; }
+details.debug-box summary {
+  cursor: pointer; font-size: 0.78rem; color: var(--muted); user-select: none;
+}
+details.debug-box pre {
+  background: #080d16; border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; overflow: auto; max-height: 280px;
+  font-size: 0.74rem; direction: ltr; text-align: left; color: #93c5fd;
+  margin-top: 8px;
+}
+
+.empty-hint {
+  text-align: center; color: var(--muted); font-size: 0.84rem;
+  padding: 20px; border: 1px dashed var(--border); border-radius: var(--radius-sm);
+}
 </style>
 </head>
 <body>
 <div class="wrapper">
 
-  <div class="top-bar">
-    <div>
-      <h2 style="margin: 0; color: var(--blue);">OpenSea Precision Minter ⚡</h2>
-      <small style="color: var(--muted);">اطلاعات دراپ از API رسمی OpenSea خوانده می‌شود</small>
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <h1>OpenSea Precision Minter</h1>
+        <small>بررسی دقیق فازها، الیجیبیلی چندولت و مینت ترکیبی (OpenSea API + مستقیم SeaDrop)</small>
+      </div>
     </div>
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <button id="connectBtn" class="btn btn-connect" onclick="connectWallet()">اتصال کیف پول</button>
-      <span id="walletAddress" style="font-size: 0.75rem; color: var(--muted);"></span>
+    <div class="wallet-area">
+      <div id="walletPill" class="wallet-pill">
+        <span class="wallet-dot"></span>
+        <span id="walletAddress" class="mono"></span>
+        <span id="walletChain" style="color:var(--muted);"></span>
+      </div>
+      <button id="connectBtn" class="btn btn-green" onclick="connectWallet()">اتصال کیف پول</button>
     </div>
-  </div>
+  </header>
 
-  <div class="search-box">
-    <label style="font-size: 0.85rem; color: var(--muted);">
-      لینک کالکشن اپن‌سی (مثلاً https://opensea.io/collection/chompnft/overview) یا فقط اسلاگ آن:
+  <section class="card">
+    <label class="search-label" for="rawInput">
+      لینک کالکشن اپن‌سی یا اسلاگ آن را وارد کنید (مثال: <span class="mono">chompnft</span> یا <span class="mono">https://opensea.io/collection/chompnft/overview</span>):
     </label>
     <div class="search-row">
-      <input type="text" id="rawInput" placeholder="https://opensea.io/collection/..." />
-      <button id="loadBtn" onclick="loadDropFromInput()">دریافت اطلاعات دراپ</button>
+      <input type="text" id="rawInput" class="search-input" placeholder="https://opensea.io/collection/..." />
+      <button id="loadBtn" class="btn btn-primary" onclick="loadDropFromInput(false)">دریافت اطلاعات دراپ</button>
+      <button id="refreshBtn" class="btn btn-ghost" onclick="loadDropFromInput(true)" style="display:none;">🔄 بروزرسانی</button>
     </div>
-  </div>
+  </section>
 
   <div id="status"></div>
 
-  <div class="countdown-box" id="countdownBox">
-    <div class="countdown-label">⏳ تا شروع فاز Public</div>
-    <div class="countdown-timer" id="countdownTimer">--:--:--:--</div>
+  <section class="card countdown-box" id="countdownBox">
+    <div class="countdown-label" id="countdownLabel">⏳ تا شروع فاز انتخابی</div>
+    <div class="countdown-timer mono" id="countdownTimer">--:--:--</div>
     <div class="countdown-sub" id="countdownSub"></div>
     <div class="notify-row">
       <label class="switch">
         <input type="checkbox" id="notifyToggle" onchange="onNotifyToggle()" />
         <span class="switch-slider"></span>
       </label>
-      <label for="notifyToggle">نوتیفیکیشن ۵ دقیقه قبل از شروع مینت</label>
+      <label for="notifyToggle" style="font-size:0.84rem;cursor:pointer;">نوتیفیکیشن ۵ دقیقه قبل از شروع مینت</label>
+      <span id="notifyStatus" style="font-size:0.76rem;color:var(--muted);"></span>
     </div>
-    <div class="notify-status" id="notifyStatus"></div>
-  </div>
+  </section>
 
-  <div class="drop-hero" id="heroSection" style="display:none;">
+  <section class="card hero" id="heroSection">
+    <div class="hero-top">
+      <div>
+        <h2 class="hero-title" id="contractTitle">—</h2>
+        <div class="hero-meta">
+          <span class="mono" id="contractDisplay">قرارداد: —</span>
+          <button class="btn btn-ghost btn-sm" id="copyContractBtn" onclick="copyContract()" style="display:none;">کپی قرارداد</button>
+          <a id="explorerLink" href="#" target="_blank" rel="noopener" class="pill" style="display:none;text-decoration:none;">اکسپلورر ↗</a>
+          <a id="openseaLink" href="#" target="_blank" rel="noopener" class="pill pill-blue" style="text-decoration:none;">OpenSea ↗</a>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span id="networkBadge" class="pill pill-blue">—</span>
+        <span id="seadropBadge" class="pill">—</span>
+      </div>
+    </div>
+
+    <div class="supply-wrap" id="supplyWrap">
+      <div class="supply-head">
+        <span>عرضه مینت‌شده</span>
+        <span class="mono" id="supplyText">—</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="supplyBar"></div></div>
+    </div>
+
+    <details class="debug-box">
+      <summary>مشاهده پاسخ خام OpenSea API (برای بررسی دقیق فیلدها)</summary>
+      <pre id="rawJsonView"></pre>
+    </details>
+  </section>
+
+  <div class="main-grid" id="mainGrid">
     <div>
-      <h3 id="contractTitle" style="margin: 0 0 6px 0;">—</h3>
-      <span id="contractDisplay" style="font-family: monospace; font-size: 0.8rem; color: var(--muted);"></span>
-    </div>
-    <div>
-      <span id="networkBadge" class="network-pill">—</span>
-    </div>
-  </div>
-
-  <div class="wl-box" id="wlBox">
-    <h3 style="margin-top: 0;">بررسی وایت‌لیست چند ولت</h3>
-    <p style="color: var(--muted); font-size: 0.8rem; margin-top: -6px;">
-      هر آدرس رو توی یک خط جدا وارد کن. <strong>محدودیت مهم:</strong> این چک فقط برای فازی که
-      همین «الان» روی زنجیره Live هست جواب می‌ده — چون allowlist‌های OpenSea end-to-end رمزنگاری
-      شده‌ن و هیچ API عمومی‌ای برای دیدن وضعیت گذشته/آینده‌ی ولت‌های دیگران وجود نداره.
-    </p>
-    <textarea id="wlAddresses" placeholder="0x1234...&#10;0xabcd...&#10;0x9999..."></textarea>
-    <div class="wl-actions">
-      <button id="wlCheckBtn" onclick="checkWhitelist()">بررسی وضعیت ولت‌ها (فقط فاز فعلی)</button>
-      <span class="wl-progress" id="wlProgress"></span>
-    </div>
-    <div class="wl-results" id="wlResults"></div>
-  </div>
-
-  <div class="main-grid" id="mainGrid" style="display:none;">
-    <div>
-      <h3 style="margin: 0 0 12px 0;">Mint schedule</h3>
-      <div class="schedule-box" id="scheduleContainer"></div>
+      <div class="section-title">
+        <span>برنامه زمانی فازها (برای انتخاب، روی هر فاز کلیک کن)</span>
+        <span id="stagesCount" class="pill">—</span>
+      </div>
+      <div class="schedule-list" id="scheduleContainer"></div>
     </div>
 
-    <div class="mint-card">
-      <h3 style="margin-top: 0;">کنترلر مینت مستقیم</h3>
+    <aside class="card mint-card">
+      <h3 class="section-title" style="margin-bottom:10px;">
+        <span>کنترلر مینت</span>
+        <span id="selectedStageBadge" class="pill">—</span>
+      </h3>
+
       <div class="info-row"><span>فاز انتخابی:</span><span id="selectedStageName">—</span></div>
-      <div class="info-row"><span>قیمت واحد:</span><span id="selectedStagePrice">—</span></div>
+      <div class="info-row"><span>نوع فاز:</span><span id="selectedStageType">—</span></div>
+      <div class="info-row"><span>قیمت واحد:</span><span id="selectedStagePrice" class="mono">—</span></div>
       <div class="info-row"><span>محدودیت هر ولت:</span><span id="selectedStageLimit">—</span></div>
-      <div style="margin-top: 12px;">
-        <label style="font-size: 0.8rem; color: var(--muted);">تعداد برای مینت:</label>
-        <input type="number" id="mintQty" class="qty-input" value="1" min="1" oninput="calculateTotal()" />
+      <div class="info-row" id="myMintedRow" style="display:none;">
+        <span>مینت‌شده توسط ولت شما:</span><span id="myMintedVal" class="mono">—</span>
       </div>
-      <div class="info-row" style="margin-top: 14px; font-size: 1rem;">
-        <span>مجموع پرداخت:</span><span id="totalCost" style="color: var(--blue);">—</span>
+
+      <div style="margin-top:12px;">
+        <label for="mintMode" style="font-size:0.78rem;color:var(--muted);">روش ساخت تراکنش:</label>
+        <select id="mintMode" class="mode-select" onchange="updateMintButtonState()">
+          <option value="auto">هوشمند (WL با OpenSea API / Public مستقیم SeaDrop)</option>
+          <option value="api">همیشه OpenSea API (مناسب Allowlist / غیراستاندارد)</option>
+          <option value="seadrop">همیشه مستقیم SeaDrop (سریع، فقط Public)</option>
+        </select>
       </div>
-      <button id="mintBtn" class="btn-mint" onclick="executeMint()" disabled>ابتدا کیف پول را وصل کن</button>
-    </div>
+
+      <div style="margin-top:12px;">
+        <label for="mintQty" style="font-size:0.78rem;color:var(--muted);">تعداد برای مینت:</label>
+        <div class="qty-row">
+          <button class="qty-btn" type="button" onclick="adjustQty(-1)">−</button>
+          <input type="number" id="mintQty" class="qty-input" value="1" min="1" max="50" oninput="calculateTotal()" />
+          <button class="qty-btn" type="button" onclick="adjustQty(1)">+</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="setMaxQty()">حداکثر</button>
+        </div>
+      </div>
+
+      <div class="total-box">
+        <span style="font-size:0.84rem;color:var(--muted);">مجموع پرداختی:</span>
+        <span id="totalCost" class="val mono">—</span>
+      </div>
+
+      <button id="mintBtn" class="btn btn-primary btn-mint" onclick="executeMint()" disabled>ابتدا کیف پول را وصل کن</button>
+      <div id="mintHint" style="margin-top:8px;font-size:0.75rem;color:var(--muted);line-height:1.5;text-align:center;"></div>
+    </aside>
   </div>
+
+  <section class="card wl-box" id="wlBox">
+    <h3 class="section-title">
+      <span>بررسی الیجیبیلی و آمار مینت ولت‌ها</span>
+      <span id="wlCountBadge" class="pill">0 آدرس</span>
+    </h3>
+
+    <div class="wl-note">
+      <strong>نکته مهم درباره OpenSea Allowlist:</strong>
+      اندپوینت رسمی <span class="mono">GET /drops/{slug}/eligibility</span> فقط با امضای SIWE همان ولت کار می‌کند.
+      برای بررسی چند ولت بدون امضا، این ابزار از دو روش استفاده می‌کند:
+      <strong>۱) Dry-Run رسمی OpenSea (<span class="mono">POST /api/mint</span>)</strong> که برای فاز <em>فعال یا انتخابی</em>
+      بدون هیچ امضایی وضعیت واجدشرایط‌بودن و قیمت دقیق را برمی‌گرداند؛
+      <strong>۲) آمار مستقیم زنجیره (<span class="mono">SeaDrop.getMintStats</span>)</strong> که بدون ریت‌لیمیت نشان می‌دهد هر ولت تا الان چند تا مینت کرده است.
+    </div>
+
+    <div class="wl-controls">
+      <label for="wlStageSelect" style="font-size:0.8rem;color:var(--muted);">فاز هدف:</label>
+      <select id="wlStageSelect">
+        <option value="">فاز فعال فعلی (خودکار)</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="appendConnectedWallet()">+ افزودن ولت متصل</button>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="clearWlList()">پاک کردن لیست</button>
+    </div>
+
+    <textarea id="wlAddresses" class="wl-textarea" placeholder="هر آدرس در یک خط یا با کاما جدا شده:&#10;0x1234...&#10;0xabcd..." oninput="updateWlInputCount()"></textarea>
+
+    <div class="wl-actions">
+      <button id="wlCheckBtn" class="btn btn-primary" onclick="checkEligibility()">🔍 بررسی الیجیبیلی (OpenSea API)</button>
+      <button id="wlOnChainBtn" class="btn btn-ghost" onclick="checkOnChainStats()">⛓️ آمار مینت ولت‌ها (SeaDrop)</button>
+      <button id="wlCopyEligibleBtn" class="btn btn-ghost btn-sm" onclick="copyEligible()" style="display:none;">کپی واجد شرایط‌ها</button>
+      <span id="wlProgress" style="font-size:0.8rem;color:var(--muted);"></span>
+    </div>
+
+    <div class="wl-summary" id="wlSummary">
+      <button class="filter-btn active" data-filter="all" onclick="setWlFilter('all')">همه (<span id="cntAll">0</span>)</button>
+      <button class="filter-btn" data-filter="eligible" onclick="setWlFilter('eligible')">✅ واجد شرایط (<span id="cntElig">0</span>)</button>
+      <button class="filter-btn" data-filter="ineligible" onclick="setWlFilter('ineligible')">❌ غیرواجد شرایط (<span id="cntInelig">0</span>)</button>
+      <button class="filter-btn" data-filter="error" onclick="setWlFilter('error')">⚠️ خطا/لیمیت (<span id="cntErr">0</span>)</button>
+    </div>
+
+    <div class="wl-results" id="wlResults"></div>
+  </section>
 
 </div>
 
 <script>
 // ---------------------------------------------------------------------
-// نگاشت نام زنجیره‌ای که OpenSea برمی‌گرداند به chainId هگز، برای سوییچ
-// خودکار شبکه‌ی کیف پول. اگر دراپی از شبکه‌ای غیر از این‌ها بود، اینجا
-// اضافه کن.
+// تنظیمات شبکه‌ها
 // ---------------------------------------------------------------------
 const CHAINS = {
-  ethereum: { chainIdHex: "0x1", chainName: "Ethereum Mainnet", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://eth.llamarpc.com"], blockExplorerUrls: ["https://etherscan.io"] },
-  base:     { chainIdHex: "0x2105", chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"] },
-  matic:    { chainIdHex: "0x89", chainName: "Polygon", nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 }, rpcUrls: ["https://polygon-rpc.com"], blockExplorerUrls: ["https://polygonscan.com"] },
-  polygon:  { chainIdHex: "0x89", chainName: "Polygon", nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 }, rpcUrls: ["https://polygon-rpc.com"], blockExplorerUrls: ["https://polygonscan.com"] },
-  arbitrum: { chainIdHex: "0xa4b1", chainName: "Arbitrum One", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://arb1.arbitrum.io/rpc"], blockExplorerUrls: ["https://arbiscan.io"] },
-  optimism: { chainIdHex: "0xa", chainName: "OP Mainnet", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://mainnet.optimism.io"], blockExplorerUrls: ["https://optimistic.etherscan.io"] },
-  avalanche:{ chainIdHex: "0xa86a", chainName: "Avalanche C-Chain", nativeCurrency: { name: "AVAX", symbol: "AVAX", decimals: 18 }, rpcUrls: ["https://api.avax.network/ext/bc/C/x"], blockExplorerUrls: ["https://snowtrace.io"] },
-  robinhood:{ chainIdHex: "0x1237", chainName: "Robinhood Chain", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] },
-  arc:      { chainIdHex: "0x13b2", chainName: "Arc", nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 }, rpcUrls: ["https://rpc.mainnet.arc.io", "https://arc.drpc.org", "https://rpc.blockdaemon.mainnet.arc.io", "https://rpc.drpc.mainnet.arc.io", "https://rpc.quicknode.mainnet.arc.io"], blockExplorerUrls: ["https://explorer.arc.io"] },
+  ethereum:  { chainIdHex: "0x1",    chainName: "Ethereum Mainnet",  symbol: "ETH",  decimals: 18, rpcUrls: ["https://eth.llamarpc.com", "https://cloudflare-eth.com"], blockExplorerUrls: ["https://etherscan.io"] },
+  base:      { chainIdHex: "0x2105", chainName: "Base",              symbol: "ETH",  decimals: 18, rpcUrls: ["https://mainnet.base.org", "https://base.llamarpc.com"], blockExplorerUrls: ["https://basescan.org"] },
+  matic:     { chainIdHex: "0x89",   chainName: "Polygon",           symbol: "POL",  decimals: 18, rpcUrls: ["https://polygon-rpc.com", "https://polygon.llamarpc.com"], blockExplorerUrls: ["https://polygonscan.com"] },
+  polygon:   { chainIdHex: "0x89",   chainName: "Polygon",           symbol: "POL",  decimals: 18, rpcUrls: ["https://polygon-rpc.com", "https://polygon.llamarpc.com"], blockExplorerUrls: ["https://polygonscan.com"] },
+  arbitrum:  { chainIdHex: "0xa4b1", chainName: "Arbitrum One",      symbol: "ETH",  decimals: 18, rpcUrls: ["https://arb1.arbitrum.io/rpc", "https://arbitrum.llamarpc.com"], blockExplorerUrls: ["https://arbiscan.io"] },
+  optimism:  { chainIdHex: "0xa",    chainName: "OP Mainnet",        symbol: "ETH",  decimals: 18, rpcUrls: ["https://mainnet.optimism.io"], blockExplorerUrls: ["https://optimistic.etherscan.io"] },
+  avalanche: { chainIdHex: "0xa86a", chainName: "Avalanche C-Chain", symbol: "AVAX", decimals: 18, rpcUrls: ["https://api.avax.network/ext/bc/C/rpc"], blockExplorerUrls: ["https://snowtrace.io"] },
+  robinhood: { chainIdHex: "0x1237", chainName: "Robinhood Chain",   symbol: "ETH",  decimals: 18, rpcUrls: ["https://rpc.mainnet.chain.robinhood.com"], blockExplorerUrls: ["https://robinhoodchain.blockscout.com"] },
+  arc:       { chainIdHex: "0x13b2", chainName: "Arc",               symbol: "USDC", decimals: 18, rpcUrls: ["https://rpc.mainnet.arc.io", "https://arc.drpc.org", "https://rpc.blockdaemon.mainnet.arc.io"], blockExplorerUrls: ["https://explorer.arc.io"] },
+  blast:     { chainIdHex: "0x13e31",chainName: "Blast",             symbol: "ETH",  decimals: 18, rpcUrls: ["https://rpc.blast.io"], blockExplorerUrls: ["https://blastscan.io"] },
+  zora:      { chainIdHex: "0x76adf1",chainName:"Zora",              symbol: "ETH",  decimals: 18, rpcUrls: ["https://rpc.zora.energy"], blockExplorerUrls: ["https://explorer.zora.energy"] },
+  monad:     { chainIdHex: "0x8f",   chainName: "Monad",             symbol: "MON",  decimals: 18, rpcUrls: ["https://rpc.monad.xyz"], blockExplorerUrls: ["https://monadexplorer.com"] },
 };
 
-// ---------------------------------------------------------------------
-// خواندن مستقیم اطلاعات فاز Public از خودِ قرارداد SeaDrop روی زنجیره.
-// این‌جوری موقع شلوغی مینت دیگه به سرویس OpenSea وابسته نیستیم — فقط به
-// RPC زنجیره وابسته‌ایم که معمولاً پایدارتره.
-// آدرس زیر singleton رسمی SeaDrop v1 است و روی اغلب شبکه‌ها (اتریوم،
-// پالیگان، بیس، آربیتروم، رابین‌هود‌چین و ...) با همین آدرس دیپلوی شده.
-// ---------------------------------------------------------------------
 const SEADROP_ADDRESS = "0x00005EA00Ac477B1030CE78506496e8C2dE24bf5";
 const SEADROP_ABI = [
   "function getPublicDrop(address nftContract) view returns (uint80 mintPrice, uint48 startTime, uint48 endTime, uint16 maxTotalMintableByWallet, uint16 feeBps, bool restrictFeeRecipients)",
   "function getAllowedFeeRecipients(address nftContract) view returns (address[])",
+  "function getMintStats(address nftContract, address minter) view returns (uint256 minterNumMinted, uint256 currentTotalSupply, uint256 maxSupply)",
   "function mintPublic(address nftContract, address feeRecipient, address minterIfNotPayer, uint256 quantity) payable",
 ];
 
-// به‌جای فقط یک RPC، همه‌ی RPCهای تعریف‌شده برای این شبکه رو به ترتیب
-// امتحان می‌کنه. اگه یکی مسدود بود (مثلاً توسط یه اکستنشن کروم مثل
-// Rabby/uBlock که دامنه‌ی خاصی رو بلاک کرده) یا خطا داد، خودکار میره
-// سراغ بعدی.
-async function callOnChainWithFallback(chainKey, fn) {
-  const chain = CHAINS[chainKey];
-  if (!chain) throw new Error(`شبکه‌ی «${chainKey}» در CHAINS تعریف نشده`);
-  let lastErr = null;
-  for (const url of chain.rpcUrls) {
-    try {
-      const provider = new ethers.providers.JsonRpcProvider(url);
-      return await fn(provider);
-    } catch (err) {
-      console.log(`RPC ناموفق (${url}):`, err.message || err);
-      lastErr = err;
-    }
-  }
-  throw new Error(
-    `هیچ‌کدوم از RPCهای «${chainKey}» جواب ندادن — احتمالاً یه اکستنشن مرورگر (مثل Rabby/uBlock) داره درخواست‌ها رو مسدود می‌کنه. جزئیات: ${lastErr?.message || lastErr}`
-  );
-}
+// خطاهای رایج قرارداد SeaDrop برای نمایش پیام خوانا
+const SEADROP_ERROR_SELECTORS = {
+  "0x22718ad9": "در این لحظه فاز فعالی برای مینت باز نیست (NotActive).",
+  "0x49b24e33": "سقف مجاز مینت برای این ولت پر شده است (MintQuantityExceedsMaxMintedPerWallet).",
+  "0x5a7f6c9a": "عرضه کل کالکشن تمام شده است (MintQuantityExceedsMaxSupply).",
+  "0x8a164f63": "مبلغ پرداختی با قیمت واقعی مینت مطابقت ندارد (IncorrectPayment).",
+  "0x13be252b": "آدرس feeRecipient مجاز نیست (FeeRecipientNotAllowed).",
+  "0x9d7c5b2f": "مینت در این فاز مجاز نیست.",
+};
 
-// می‌خونه: قیمت، بازه‌ی زمانی، سقف هر ولت — مستقیم از زنجیره، بدون هیچ
-// وابستگی به OpenSea.
-async function fetchOnChainPublicDrop(chainKey, nftContract) {
-  const pd = await callOnChainWithFallback(chainKey, async (provider) => {
-    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, provider);
-    return seadrop.getPublicDrop(nftContract);
-  });
-  return {
-    mintPriceWei: pd.mintPrice, // uint80 → BigNumber
-    priceEth: ethers.utils.formatEther(pd.mintPrice),
-    startMs: pd.startTime * 1000,               // uint48 → عدد معمولی، نیازی به toNumber نیست
-    endMs: pd.endTime * 1000,                   // همین‌طور
-    maxPerWallet: pd.maxTotalMintableByWallet,   // uint16 → عدد معمولی
-    feeBps: pd.feeBps,                           // uint16 → عدد معمولی
-    restrictFeeRecipients: pd.restrictFeeRecipients,
-  };
-}
-
-let onChainStage = null;
-let onChainRefreshTimer = null;
-
-function stageStatus(startMs, endMs) {
-  const now = Date.now();
-  if (!startMs || now < startMs) return "Upcoming";
-  if (endMs && now > endMs) return "Ended";
-  return "Live now";
-}
-
-async function refreshOnChainStage() {
-  if (!currentDrop || !currentDrop.contract) return false;
-  try {
-    const onchain = await fetchOnChainPublicDrop(currentDrop.chain, currentDrop.contract);
-    console.log("داده‌ی خام getPublicDrop:", onchain);
-    onChainStage = {
-      label: "Public (روی زنجیره)",
-      price: onchain.priceEth,
-      mintPriceWei: onchain.mintPriceWei,
-      maxPerWallet: onchain.maxPerWallet,
-      startMs: onchain.startMs,
-      endMs: onchain.endMs,
-      status: stageStatus(onchain.startMs, onchain.endMs),
-      onChain: true,
-    };
-    selectStage(onChainStage); // فقط کنترلر مینت پایین رو آپدیت می‌کنه، نه جدول اطلاعاتی بالا
-    if (!onchain.startMs && !onchain.endMs) {
-      showStatus("قرارداد SeaDrop روی این nftContract هیچ فاز Public ثبت‌شده‌ای نداره (همه‌چی صفره). ممکنه از آدرس SeaDrop غیر-استاندارد استفاده کنه.", "error");
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.log("خطای کامل fetchOnChainPublicDrop:", err);
-    showStatus("نتونستم اطلاعات فاز Public را مستقیم از قرارداد بخونم: " + (err.reason || err.message), "error");
-    return false;
-  }
-}
-
-
-let provider, signer, userAddress;
-let currentDrop = null;      // پاسخ خام /api/drop
+// State
+let provider = null, signer = null, userAddress = null;
+let currentDrop = null;
 let currentSlug = null;
 let selectedStage = null;
+let onChainStage = null;
+let onChainRefreshTimer = null;
+let countdownTimerHandle = null;
+let notifiedForStartMs = null;
+let wlResultsState = []; // [{ addr, status: 'eligible'|'ineligible'|'error'|'pending', badge, reason, extra }]
+let wlActiveFilter = "all";
 
 // ---------------------------------------------------------------------
-// گرفتن اسلاگ کالکشن از یک لینک کامل اپن‌سی یا پذیرفتن مستقیم اسلاگ
+// Helpers
 // ---------------------------------------------------------------------
-function extractSlug(raw) {
-  raw = raw.trim();
-  const m = raw.match(/opensea\.io\/(?:assets\/)?collection\/([a-zA-Z0-9_-]+)/i);
-  if (m) return m[1];
-  if (/^[a-zA-Z0-9_-]+$/.test(raw)) return raw; // فرض: خودِ اسلاگ را پیست کرده
-  return null;
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-// ---------------------------------------------------------------------
-// نرمال‌سازی فازها: چون فیلدهای دقیق JSON در مستندات به‌صورت camelCase
-// (SDK) نشان داده شده و ممکن است پاسخ خام REST بعضی فیلدها را snake_case
-// برگرداند، هر دو حالت را پشتیبانی می‌کنیم. اگر بعد از تست دیدی اسمی فرق
-// دارد، همین‌جا اضافه‌اش کن.
-// ---------------------------------------------------------------------
 function pick(obj, ...keys) {
-  for (const k of keys) if (obj?.[k] !== undefined && obj?.[k] !== null) return obj[k];
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null) return obj[k];
+  }
   return undefined;
 }
 
-function normalizeDrop(raw) {
-  const d = raw?.drop || raw;
-  const chain = (pick(d, "chain", "chain_identifier") || "ethereum").toLowerCase();
-  const rawStages = pick(d, "stages", "mint_stages") || [];
+function chainMeta(chainKey) {
+  const key = (chainKey || "ethereum").toLowerCase();
+  return CHAINS[key] || { chainName: key, symbol: "ETH", decimals: 18, rpcUrls: [], blockExplorerUrls: [] };
+}
 
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function extractSlug(raw) {
+  raw = (raw || "").trim();
+  const m = raw.match(/opensea\.io\/(?:assets\/)?collection\/([a-zA-Z0-9_-]+)/i);
+  if (m) return m[1];
+  if (/^[a-zA-Z0-9_-]+$/.test(raw)) return raw;
+  return null;
+}
+
+// پارس کردن زمان: پشتیبانی از Unix ثانیه، Unix میلی‌ثانیه و ISO 8601
+function parseTimestampMs(val) {
+  if (val === undefined || val === null || val === "") return null;
+  if (typeof val === "number") {
+    if (val === 0) return null;
+    return val < 1e12 ? val * 1000 : val;
+  }
+  const str = String(val).trim();
+  if (/^\d+$/.test(str)) {
+    const n = Number(str);
+    if (!Number.isFinite(n) || n === 0) return null;
+    return n < 1e12 ? n * 1000 : n;
+  }
+  const parsed = Date.parse(str);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+// پارس کردن قیمت: پشتیبانی از object، wei string و decimal string
+function parsePrice(priceVal, fallbackSymbol = "ETH", fallbackDecimals = 18) {
+  if (priceVal === undefined || priceVal === null || priceVal === "") {
+    return { display: `0 ${fallbackSymbol}`, wei: ethers.BigNumber.from(0), symbol: fallbackSymbol, numeric: 0 };
+  }
+  if (typeof priceVal === "object") {
+    const sym = pick(priceVal, "symbol", "currency") || fallbackSymbol;
+    const dec = Number(pick(priceVal, "decimals") ?? fallbackDecimals);
+    const raw = pick(priceVal, "current", "value", "amount", "raw");
+    if (raw === undefined || raw === null || raw === "") {
+      return { display: `0 ${sym}`, wei: ethers.BigNumber.from(0), symbol: sym, numeric: 0 };
+    }
+    return parsePrice(String(raw), sym, dec);
+  }
+  const str = String(priceVal).trim();
+  if (str === "0" || str === "0.0") {
+    return { display: `رایگان (0 ${fallbackSymbol})`, wei: ethers.BigNumber.from(0), symbol: fallbackSymbol, numeric: 0 };
+  }
+  // اگر رشته فقط عدد صحیح و خیلی بزرگ (>= 10^12) باشد، به احتمال زیاد wei است
+  if (/^\d+$/.test(str) && str.length >= 12) {
+    try {
+      const bn = ethers.BigNumber.from(str);
+      const formatted = trimZeros(ethers.utils.formatUnits(bn, fallbackDecimals));
+      return { display: `${formatted} ${fallbackSymbol}`, wei: bn, symbol: fallbackSymbol, numeric: Number(formatted) };
+    } catch {}
+  }
+  try {
+    const bn = ethers.utils.parseUnits(str, fallbackDecimals);
+    const formatted = trimZeros(ethers.utils.formatUnits(bn, fallbackDecimals));
+    return { display: `${formatted} ${fallbackSymbol}`, wei: bn, symbol: fallbackSymbol, numeric: Number(formatted) };
+  } catch {
+    return { display: `${str} ${fallbackSymbol}`, wei: null, symbol: fallbackSymbol, numeric: Number(str) || 0 };
+  }
+}
+
+function trimZeros(numStr) {
+  if (!numStr.includes(".")) return numStr;
+  return numStr.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+}
+
+function stageStatus(startMs, endMs) {
   const now = Date.now();
-  const normStages = rawStages.map((s) => {
-    const start = pick(s, "startTime", "start_time");
-    const end = pick(s, "endTime", "end_time");
-    const startMs = start ? new Date(start).getTime() : null;
-    const endMs = end ? new Date(end).getTime() : null;
-    let status = "Upcoming";
-    if (startMs && now < startMs) status = "Upcoming";
-    else if (endMs && now > endMs) status = "Ended";
-    else status = "Live now";
+  if (startMs && now < startMs) return "Upcoming";
+  if (endMs && now > endMs) return "Ended";
+  if (!startMs && !endMs) return "Unknown";
+  return "Live now";
+}
+
+function statusMeta(status) {
+  if (status === "Live now") return { label: "فعال الآن", cls: "pill-green" };
+  if (status === "Upcoming") return { label: "آینده", cls: "pill-amber" };
+  if (status === "Ended") return { label: "پایان‌یافته", cls: "" };
+  return { label: "نامشخص", cls: "" };
+}
+
+function formatDateFa(ms) {
+  if (!ms) return "";
+  try {
+    return new Date(ms).toLocaleString("fa-IR", {
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+  } catch {
+    return new Date(ms).toLocaleString();
+  }
+}
+
+function showStatus(msg, type = "info", isHtml = false) {
+  const el = document.getElementById("status");
+  el.className = `status-${type}`;
+  if (isHtml) el.innerHTML = msg;
+  else el.innerText = msg;
+  el.style.display = "block";
+}
+
+// ---------------------------------------------------------------------
+// نرمال‌سازی پاسخ OpenSea Drops API v2
+// ---------------------------------------------------------------------
+function normalizeDrop(raw) {
+  const d = raw?.drop || raw || {};
+  const chain = (pick(d, "chain", "chain_identifier") || "ethereum").toLowerCase();
+  const meta = chainMeta(chain);
+  const rawStages = pick(d, "stages", "mint_stages") || [];
+  const activeStageUuid = pick(d?.active_stage, "stage_uuid", "uuid") || null;
+
+  const normStages = rawStages.map((s, idx) => {
+    const label = pick(s, "label", "name") || `فاز ${idx + 1}`;
+    const rawType = pick(s, "stage_type", "stageType", "type", "dropType") || "";
+    const isPublic = /public/i.test(rawType) || (/public/i.test(label) && !/allow|wl|white|presale|gtd|fcfs/i.test(label));
+    const startMs = parseTimestampMs(pick(s, "start_time", "startTime", "stage_start_time"));
+    const endMs = parseTimestampMs(pick(s, "end_time", "endTime", "stage_end_time"));
+    const uuid = pick(s, "stage_uuid", "stageUuid", "uuid", "id") || null;
+    const priceInfo = parsePrice(pick(s, "price"), meta.symbol, meta.decimals);
+    const maxPerWalletRaw = pick(s, "max_per_wallet", "maxPerWallet", "per_wallet_limit", "perWalletLimit", "wallet_mint_limit");
+    const maxPerWallet = maxPerWalletRaw !== undefined ? Number(maxPerWalletRaw) : null;
+    const allowlistCount = pick(s, "allowlist_wallet_count", "allowlistWalletCount");
+    const maxSupplyStage = pick(s, "max_token_supply_for_stage", "maxTokenSupplyForStage");
+
+    let status = stageStatus(startMs, endMs);
+    if (uuid && activeStageUuid && uuid === activeStageUuid) status = "Live now";
 
     return {
+      key: uuid || `stage-${idx}`,
+      stageUuid: uuid,
+      label,
+      type: isPublic ? "Public" : (rawType || "Allowlist / WL"),
+      isPublic,
+      priceInfo,
+      maxPerWallet,
+      allowlistCount: allowlistCount !== undefined ? Number(allowlistCount) : null,
+      maxSupplyStage: maxSupplyStage !== undefined ? Number(maxSupplyStage) : null,
+      startMs,
+      endMs,
+      status,
+      onChain: false,
       raw: s,
-      label: pick(s, "label", "name") || "Stage",
-      type: pick(s, "type", "stageType", "stage_type", "dropType") || (/(^|\s)public(\s|$)/i.test(pick(s, "label", "name") || "") ? "Public" : "Allowlist"),
-      price: pick(s, "price") ?? "0",
-      maxPerWallet: pick(s, "maxPerWallet", "max_per_wallet", "perWalletLimit", "per_wallet_limit"),
-      startMs, endMs, status,
     };
   });
 
   return {
-    slug: pick(d, "collectionSlug", "collection_slug", "slug") || currentSlug,
-    name: pick(d, "collectionName", "collection_name", "name") || currentSlug,
+    slug: pick(d, "collection_slug", "collectionSlug", "slug") || currentSlug,
+    name: pick(d, "collection_name", "collectionName", "name") || currentSlug,
     chain,
-    contract: pick(d, "contractAddress", "contract_address"),
-    totalSupply: pick(d, "totalSupply", "total_supply"),
-    maxSupply: pick(d, "maxSupply", "max_supply"),
-    offChainStages: normStages, // فقط برای نمایش اطلاعاتی — منبع حقیقتِ مینت، خودِ زنجیره‌ست
+    contract: pick(d, "contract_address", "contractAddress") || null,
+    totalSupply: pick(d, "total_supply", "totalSupply"),
+    maxSupply: pick(d, "max_supply", "maxSupply"),
+    stages: normStages,
+    raw: d,
   };
 }
 
 // ---------------------------------------------------------------------
-// جدول کامل فازها (Ended/Live/Upcoming) دقیقاً همون چیزی که توی صفحه‌ی
-// OpenSea می‌بینی — فقط برای اطلاع، چون مینت واقعی (برای فاز Public) از
-// روی داده‌ی زنجیره‌ای انجام می‌شه، نه این لیست.
-// نکته: فازهای Allowlist/WL نیاز به امضا یا Merkle proof دارن که فقط
-// خودِ OpenSea داره، پس این ابزار نمی‌تونه مستقیم برای اونا مینت بسازه.
+// RPC fallback و خواندن مستقیم SeaDrop روی زنجیره
 // ---------------------------------------------------------------------
-function renderOffChainSchedule() {
-  const container = document.getElementById("scheduleContainer");
-  container.innerHTML = "";
-  const stagesList = currentDrop?.offChainStages || [];
-  if (!stagesList.length) {
-    container.innerHTML = '<div class="empty-hint">فازی برای این دراپ پیدا نشد.</div>';
-    return;
+async function callOnChainWithFallback(chainKey, fn) {
+  const chain = CHAINS[chainKey];
+  // اگر ولت روی همین شبکه متصل است، از provider آن هم به عنوان اولویت آخر استفاده می‌کنیم
+  const candidates = [...(chain?.rpcUrls || [])];
+  let lastErr = null;
+  for (const url of candidates) {
+    try {
+      const rpc = new ethers.providers.JsonRpcProvider(url);
+      return await fn(rpc);
+    } catch (err) {
+      lastErr = err;
+    }
   }
-  stagesList.forEach((stage) => {
-    const item = document.createElement("div");
-    item.className = "stage-item";
-    const badgeClass = stage.status === "Live now" ? "badge-live" : stage.status === "Upcoming" ? "badge-upcoming" : "badge-ended";
-    const timeText = [
-      stage.startMs ? "شروع: " + new Date(stage.startMs).toLocaleString() : "",
-      stage.endMs ? "پایان: " + new Date(stage.endMs).toLocaleString() : "",
-    ].filter(Boolean).join(" • ");
-    const isPublic = /public/i.test(stage.type || "");
+  if (provider && chain) {
+    try {
+      const net = await provider.getNetwork();
+      if (("0x" + net.chainId.toString(16)).toLowerCase() === chain.chainIdHex.toLowerCase()) {
+        return await fn(provider);
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error(`RPC معتبری برای شبکه «${chainKey}» در دسترس نیست.`);
+}
 
-    item.innerHTML = `
-      <div class="stage-top">
-        <div class="stage-title-wrap">
-          <span class="stage-name">${stage.label}</span>
-          <span class="stage-type">${stage.type}</span>
-        </div>
-        <span class="stage-badge ${badgeClass}">${stage.status}</span>
-      </div>
-      <div class="stage-time">${timeText}</div>
-      <div class="stage-foot">
-        <span><strong>${stage.price} ETH</strong>${stage.maxPerWallet ? " | حداکثر " + stage.maxPerWallet + " در هر ولت" : ""}</span>
-        ${isPublic ? '<span style="color: var(--blue); font-size: 0.75rem;">⚡ مینتش پایین مستقیم از زنجیره انجام می‌شه</span>' : '<span style="color: var(--muted); font-size: 0.7rem;">این ابزار برای این فاز مینت نمی‌سازه</span>'}
-      </div>`;
-    container.appendChild(item);
+async function fetchOnChainPublicDrop(chainKey, nftContract) {
+  const meta = chainMeta(chainKey);
+  const pd = await callOnChainWithFallback(chainKey, async (rpc) => {
+    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, rpc);
+    return seadrop.getPublicDrop(nftContract);
+  });
+  const startMs = pd.startTime ? pd.startTime * 1000 : null;
+  const endMs = pd.endTime ? pd.endTime * 1000 : null;
+  const formatted = trimZeros(ethers.utils.formatUnits(pd.mintPrice, meta.decimals));
+  return {
+    mintPriceWei: pd.mintPrice,
+    priceInfo: {
+      display: pd.mintPrice.isZero() ? `رایگان (0 ${meta.symbol})` : `${formatted} ${meta.symbol}`,
+      wei: pd.mintPrice,
+      symbol: meta.symbol,
+      numeric: Number(formatted),
+    },
+    startMs,
+    endMs,
+    maxPerWallet: pd.maxTotalMintableByWallet || null,
+    feeBps: pd.feeBps,
+    restrictFeeRecipients: pd.restrictFeeRecipients,
+    hasConfiguredDrop: Boolean(pd.startTime || pd.endTime),
+  };
+}
+
+async function fetchOnChainMintStats(chainKey, nftContract, minter) {
+  return callOnChainWithFallback(chainKey, async (rpc) => {
+    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, rpc);
+    const stats = await seadrop.getMintStats(nftContract, minter);
+    return {
+      minterNumMinted: stats.minterNumMinted.toNumber(),
+      currentTotalSupply: stats.currentTotalSupply.toNumber(),
+      maxSupply: stats.maxSupply.toNumber(),
+    };
   });
 }
 
-async function loadDropFromInput() {
-  const raw = document.getElementById("rawInput").value;
-  const slug = extractSlug(raw);
+async function refreshOnChainData() {
+  if (!currentDrop?.contract) return;
+  const sdBadge = document.getElementById("seadropBadge");
+  try {
+    const oc = await fetchOnChainPublicDrop(currentDrop.chain, currentDrop.contract);
+    if (oc.hasConfiguredDrop) {
+      onChainStage = {
+        key: "onchain-public",
+        stageUuid: null,
+        label: "Public (مستقیم روی زنجیره)",
+        type: "Public • SeaDrop",
+        isPublic: true,
+        priceInfo: oc.priceInfo,
+        maxPerWallet: oc.maxPerWallet,
+        allowlistCount: null,
+        maxSupplyStage: null,
+        startMs: oc.startMs,
+        endMs: oc.endMs,
+        status: stageStatus(oc.startMs, oc.endMs),
+        onChain: true,
+      };
+      sdBadge.className = "pill pill-green";
+      sdBadge.innerText = "SeaDrop فعال";
+    } else {
+      onChainStage = null;
+      sdBadge.className = "pill";
+      sdBadge.innerText = "بدون Public در SeaDrop";
+    }
+
+    // اگر ولت وصل است، آمار عرضه و مینت‌شده را هم می‌خوانیم
+    if (userAddress) {
+      try {
+        const stats = await fetchOnChainMintStats(currentDrop.chain, currentDrop.contract, userAddress);
+        currentDrop.totalSupply = stats.currentTotalSupply;
+        currentDrop.maxSupply = stats.maxSupply || currentDrop.maxSupply;
+        renderSupply();
+        const myRow = document.getElementById("myMintedRow");
+        myRow.style.display = "flex";
+        const lim = selectedStage?.maxPerWallet ? ` / ${selectedStage.maxPerWallet}` : "";
+        document.getElementById("myMintedVal").innerText = `${stats.minterNumMinted}${lim}`;
+      } catch {}
+    }
+
+    renderSchedule();
+    // اگر هیچ فازی انتخاب نشده یا فاز انتخابی قبلاً onchain بوده، به‌روز کن
+    if (!selectedStage) {
+      pickInitialStage();
+    } else if (selectedStage.onChain && onChainStage) {
+      selectStage(onChainStage);
+    }
+  } catch {
+    onChainStage = null;
+    sdBadge.className = "pill";
+    sdBadge.innerText = "SeaDrop غیرقابل‌خواندن";
+  }
+}
+
+// ---------------------------------------------------------------------
+// بارگذاری دراپ
+// ---------------------------------------------------------------------
+async function loadDropFromInput(fresh = false) {
+  const slug = extractSlug(document.getElementById("rawInput").value);
   if (!slug) {
-    showStatus("لینک کالکشن اپن‌سی یا اسلاگ معتبر وارد کن (مثال: chompnft).", "error");
+    showStatus("لینک کالکشن اپن‌سی یا اسلاگ معتبر وارد کنید (مثال: chompnft).", "error");
     return;
   }
   currentSlug = slug;
+  selectedStage = null;
+  onChainStage = null;
+  wlResultsState = [];
+  document.getElementById("wlResults").innerHTML = "";
+  document.getElementById("wlSummary").style.display = "none";
+
   const loadBtn = document.getElementById("loadBtn");
+  const refreshBtn = document.getElementById("refreshBtn");
   loadBtn.disabled = true;
+  refreshBtn.disabled = true;
   loadBtn.innerText = "در حال دریافت...";
-  showStatus("در حال گرفتن اطلاعات دراپ از OpenSea...", "info");
+  showStatus("در حال دریافت اطلاعات دراپ از OpenSea...", "info");
 
   try {
-    const res = await fetch(`/api/drop?slug=${encodeURIComponent(slug)}`);
+    const res = await fetch(`/api/drop?slug=${encodeURIComponent(slug)}${fresh ? "&fresh=1" : ""}`);
     const data = await res.json();
     if (!res.ok) {
-      showStatus("خطا: " + (data.error || "دراپ پیدا نشد"), "error");
+      showStatus(`خطا (${res.status}): ${data.error || "دراپ پیدا نشد"}`, "error");
       return;
     }
+
+    document.getElementById("rawJsonView").textContent = JSON.stringify(data, null, 2);
     currentDrop = normalizeDrop(data);
-    stages = currentDrop.stages;
 
-    if (!currentDrop.contract) {
-      showStatus("این دراپ آدرس قرارداد ندارد یا فرمت پاسخ فرق دارد؛ کنسول مرورگر را برای دیدن پاسخ خام چک کن.", "error");
-      console.log("پاسخ خام /api/drop:", data);
-    } else {
-      showStatus("اطلاعات دراپ با موفقیت دریافت شد.", "success");
-    }
-
+    // نمایش هدر دراپ
     document.getElementById("heroSection").style.display = "flex";
     document.getElementById("mainGrid").style.display = "grid";
     document.getElementById("wlBox").style.display = "block";
+    document.getElementById("refreshBtn").style.display = "inline-flex";
+
     document.getElementById("contractTitle").innerText = currentDrop.name;
     document.getElementById("contractDisplay").innerText = "قرارداد: " + (currentDrop.contract || "نامشخص");
-    document.getElementById("networkBadge").innerText = "شبکه: " + currentDrop.chain;
-    renderOffChainSchedule();
+    document.getElementById("openseaLink").href = `https://opensea.io/collection/${encodeURIComponent(currentDrop.slug)}`;
 
-    // از این‌جا به بعد منبع حقیقت قیمت/زمان/سقفِ مینت، خودِ زنجیره‌ست،
-    // نه پاسخ OpenSea — تا موقع شلوغی مینت گیر نکنیم.
+    const meta = chainMeta(currentDrop.chain);
+    document.getElementById("networkBadge").innerText = `شبکه: ${meta.chainName}`;
+
+    const copyBtn = document.getElementById("copyContractBtn");
+    const explorer = document.getElementById("explorerLink");
     if (currentDrop.contract) {
-      showStatus("در حال خواندن اطلاعات فاز Public مستقیم از زنجیره...", "info");
-      if (onChainRefreshTimer) clearInterval(onChainRefreshTimer);
-      const ok = await refreshOnChainStage();
-      if (ok) {
-        onChainRefreshTimer = setInterval(refreshOnChainStage, 15000);
-        showStatus("اطلاعات دراپ مستقیم از قرارداد خونده شد.", "success");
-      }
-      // اگر ok=false، پیام خطای دقیق از خودِ refreshOnChainStage قبلاً نشون داده شده — این‌جا رونویسی‌اش نمی‌کنیم.
+      copyBtn.style.display = "inline-flex";
+      if (meta.blockExplorerUrls?.[0]) {
+        explorer.href = `${meta.blockExplorerUrls[0]}/address/${currentDrop.contract}`;
+        explorer.style.display = "inline-flex";
+      } else explorer.style.display = "none";
+    } else {
+      copyBtn.style.display = "none";
+      explorer.style.display = "none";
     }
-    updateMintButtonState();
+
+    renderSupply();
+    renderSchedule();
+    populateWlStageSelect();
+    pickInitialStage();
+
+    if (onChainRefreshTimer) clearInterval(onChainRefreshTimer);
+    if (currentDrop.contract) {
+      document.getElementById("seadropBadge").className = "pill";
+      document.getElementById("seadropBadge").innerText = "در حال بررسی SeaDrop...";
+      await refreshOnChainData();
+      onChainRefreshTimer = setInterval(refreshOnChainData, 20000);
+    } else {
+      document.getElementById("seadropBadge").innerText = "بدون آدرس قرارداد";
+    }
+
+    showStatus("اطلاعات دراپ با موفقیت دریافت شد. روی هر فاز کلیک کنید تا انتخاب شود.", "success");
   } catch (err) {
     showStatus("خطا در ارتباط با سرور: " + err.message, "error");
   } finally {
     loadBtn.disabled = false;
+    refreshBtn.disabled = false;
     loadBtn.innerText = "دریافت اطلاعات دراپ";
   }
+}
+
+function renderSupply() {
+  const wrap = document.getElementById("supplyWrap");
+  const total = Number(currentDrop?.totalSupply);
+  const max = Number(currentDrop?.maxSupply);
+  if (!Number.isFinite(max) || max <= 0) {
+    wrap.style.display = "none";
+    return;
+  }
+  const minted = Number.isFinite(total) && total >= 0 ? total : 0;
+  const pct = Math.min(100, (minted / max) * 100);
+  document.getElementById("supplyText").innerText = `${minted.toLocaleString()} / ${max.toLocaleString()} (${pct.toFixed(1)}%)`;
+  document.getElementById("supplyBar").style.width = `${pct}%`;
+  wrap.style.display = "block";
+}
+
+function allStagesList() {
+  const list = [...(currentDrop?.stages || [])];
+  if (onChainStage) list.push(onChainStage);
+  return list;
+}
+
+function pickInitialStage() {
+  const list = allStagesList();
+  if (!list.length) return;
+  const live = list.find((s) => s.status === "Live now");
+  const upcoming = list.find((s) => s.status === "Upcoming");
+  selectStage(live || upcoming || list[0]);
+}
+
+function renderSchedule() {
+  const container = document.getElementById("scheduleContainer");
+  const list = allStagesList();
+  document.getElementById("stagesCount").innerText = `${list.length} فاز`;
+  container.innerHTML = "";
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty-hint">هیچ فازی برای این دراپ از OpenSea یا زنجیره برگردانده نشد.</div>';
+    return;
+  }
+
+  list.forEach((stage) => {
+    const el = document.createElement("div");
+    el.className = "stage-item" + (selectedStage?.key === stage.key ? " selected" : "");
+    el.onclick = () => selectStage(stage);
+
+    const sm = statusMeta(stage.status);
+    const timeLines = [];
+    if (stage.startMs) timeLines.push(`شروع: ${formatDateFa(stage.startMs)}`);
+    if (stage.endMs) timeLines.push(`پایان: ${formatDateFa(stage.endMs)}`);
+    if (!timeLines.length) timeLines.push("زمان‌بندی نامشخص");
+
+    const extras = [];
+    if (stage.maxPerWallet) extras.push(`حداکثر ${stage.maxPerWallet} در هر ولت`);
+    if (stage.allowlistCount !== null) extras.push(`لیست سفید: ${stage.allowlistCount.toLocaleString()} ولت`);
+    if (stage.stageUuid) extras.push("دارای UUID");
+
+    const methodTag = stage.onChain
+      ? '<span class="pill pill-blue" style="font-size:0.7rem;">⚡ مستقیم SeaDrop</span>'
+      : stage.isPublic
+      ? '<span class="pill pill-blue" style="font-size:0.7rem;">OpenSea API / SeaDrop</span>'
+      : '<span class="pill pill-amber" style="font-size:0.7rem;">🔑 WL (از طریق OpenSea API)</span>';
+
+    el.innerHTML = `
+      <div class="stage-top">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="stage-name">${escapeHtml(stage.label)}</span>
+          <span style="font-size:0.75rem;color:var(--muted);">${escapeHtml(stage.type)}</span>
+        </div>
+        <span class="pill ${sm.cls}">${sm.label}</span>
+      </div>
+      <div class="stage-sub">${escapeHtml(timeLines.join(" • "))}</div>
+      <div class="stage-foot">
+        <div>
+          <strong class="mono">${escapeHtml(stage.priceInfo.display)}</strong>
+          ${extras.length ? `<span style="color:var(--muted);margin-right:8px;">${escapeHtml(extras.join(" | "))}</span>` : ""}
+        </div>
+        ${methodTag}
+      </div>`;
+    container.appendChild(el);
+  });
+}
+
+function populateWlStageSelect() {
+  const sel = document.getElementById("wlStageSelect");
+  sel.innerHTML = '<option value="">فاز فعال فعلی (خودکار)</option>';
+  (currentDrop?.stages || []).forEach((s) => {
+    if (!s.stageUuid) return;
+    const opt = document.createElement("option");
+    opt.value = s.stageUuid;
+    opt.textContent = `${s.label} (${statusMeta(s.status).label})`;
+    sel.appendChild(opt);
+  });
 }
 
 function selectStage(stage) {
   if (!stage) return;
   selectedStage = stage;
+  const sm = statusMeta(stage.status);
+
   document.getElementById("selectedStageName").innerText = stage.label;
-  document.getElementById("selectedStagePrice").innerText = stage.price + " ETH";
-  document.getElementById("selectedStageLimit").innerText = stage.maxPerWallet ? stage.maxPerWallet + " per wallet" : "—";
+  document.getElementById("selectedStageType").innerText = stage.type;
+  document.getElementById("selectedStagePrice").innerText = stage.priceInfo.display;
+  document.getElementById("selectedStageLimit").innerText = stage.maxPerWallet ? `${stage.maxPerWallet} عدد` : "نامحدود / نامشخص";
+  const badge = document.getElementById("selectedStageBadge");
+  badge.className = `pill ${sm.cls}`;
+  badge.innerText = sm.label;
+
   const qtyInput = document.getElementById("mintQty");
-  if (stage.maxPerWallet) qtyInput.max = stage.maxPerWallet;
+  if (stage.maxPerWallet && stage.maxPerWallet > 0) {
+    qtyInput.max = stage.maxPerWallet;
+    if (Number(qtyInput.value) > stage.maxPerWallet) qtyInput.value = stage.maxPerWallet;
+  } else {
+    qtyInput.max = 50;
+  }
+
+  // همگام کردن dropdown فاز در بخش الیجیبیلی اگر stageUuid دارد
+  if (stage.stageUuid) {
+    document.getElementById("wlStageSelect").value = stage.stageUuid;
+  }
+
+  renderSchedule();
   calculateTotal();
   updateMintButtonState();
   setupCountdown(stage);
 }
 
 // ---------------------------------------------------------------------
-// تایمر شمارش‌معکوس بزرگ برای فازهایی که هنوز شروع نشدن + نوتیفیکیشن
-// ۵ دقیقه‌ی مانده. مبنای زمان همون ساعت سیستم (ویندوز) خودِ کاربره،
-// چون Date.now() توی جاوااسکریپت از ساعت لوکال سیستم می‌خونه.
+// تعداد و هزینه کل (دقیق با BigNumber)
 // ---------------------------------------------------------------------
-const NOTIFY_LEAD_MS = 5 * 60 * 1000; // ۵ دقیقه
-let countdownTimerHandle = null;
-let notifiedForStartMs = null; // جلوگیری از نوتیف تکراری برای همون فاز
+function adjustQty(delta) {
+  const input = document.getElementById("mintQty");
+  const max = Number(input.max) || 50;
+  const next = Math.min(max, Math.max(1, (parseInt(input.value, 10) || 1) + delta));
+  input.value = next;
+  calculateTotal();
+}
+
+function setMaxQty() {
+  const input = document.getElementById("mintQty");
+  input.value = selectedStage?.maxPerWallet ? Math.min(50, selectedStage.maxPerWallet) : 1;
+  calculateTotal();
+}
+
+function calculateTotal() {
+  if (!selectedStage) return;
+  const qty = Math.max(1, parseInt(document.getElementById("mintQty").value, 10) || 1);
+  const pi = selectedStage.priceInfo;
+  if (pi.wei) {
+    const meta = chainMeta(currentDrop?.chain);
+    const totalBn = pi.wei.mul(qty);
+    const formatted = trimZeros(ethers.utils.formatUnits(totalBn, meta.decimals));
+    document.getElementById("totalCost").innerText = totalBn.isZero()
+      ? `رایگان (0 ${pi.symbol})`
+      : `${formatted} ${pi.symbol}`;
+  } else {
+    document.getElementById("totalCost").innerText = `${(qty * (pi.numeric || 0)).toFixed(4)} ${pi.symbol}`;
+  }
+}
+
+function resolveMintMode() {
+  const choice = document.getElementById("mintMode").value;
+  if (choice === "api") return "api";
+  if (choice === "seadrop") return "seadrop";
+  // auto
+  if (selectedStage?.onChain) return "seadrop";
+  if (selectedStage?.isPublic && onChainStage && onChainStage.status === "Live now") return "seadrop";
+  return "api";
+}
+
+function updateMintButtonState() {
+  const btn = document.getElementById("mintBtn");
+  const hint = document.getElementById("mintHint");
+  const mode = resolveMintMode();
+
+  hint.innerText = mode === "seadrop"
+    ? "روش فعال: مستقیم از قرارداد SeaDrop (سریع، مخصوص فاز Public)"
+    : "روش فعال: OpenSea API (ساخت calldata رسمی، مناسب Allowlist/WL و هر نوع قرارداد)";
+
+  if (!signer) {
+    btn.disabled = true;
+    btn.innerText = "ابتدا کیف پول را وصل کنید";
+    return;
+  }
+  if (!selectedStage) {
+    btn.disabled = true;
+    btn.innerText = "یک فاز را انتخاب کنید";
+    return;
+  }
+  if (selectedStage.status !== "Live now") {
+    btn.disabled = true;
+    btn.innerText = selectedStage.status === "Upcoming" ? "این فاز هنوز شروع نشده" : "این فاز فعال نیست";
+    return;
+  }
+  if (mode === "seadrop" && !selectedStage.isPublic) {
+    btn.disabled = true;
+    btn.innerText = "SeaDrop فقط برای Public است (حالت API را بزن)";
+    return;
+  }
+  btn.disabled = false;
+  btn.innerText = mode === "seadrop" ? "مینت مستقیم SeaDrop ⚡" : "مینت با OpenSea API ⚡";
+}
+
+// ---------------------------------------------------------------------
+// شمارش معکوس و نوتیفیکیشن
+// ---------------------------------------------------------------------
+const NOTIFY_LEAD_MS = 5 * 60 * 1000;
+let notifyEnabled = localStorage.getItem("mintNotifyEnabled") === "true";
 
 function setupCountdown(stage) {
   if (countdownTimerHandle) clearInterval(countdownTimerHandle);
   const box = document.getElementById("countdownBox");
 
-  if (!stage || !stage.startMs || stage.status !== "Upcoming") {
+  let target = stage;
+  if (!target || target.status !== "Upcoming" || !target.startMs) {
+    target = allStagesList().find((s) => s.status === "Upcoming" && s.startMs);
+  }
+  if (!target) {
     box.style.display = "none";
     return;
   }
-
+  document.getElementById("countdownLabel").innerText = `⏳ تا شروع فاز «${target.label}»`;
   box.style.display = "block";
-  tickCountdown(stage);
-  countdownTimerHandle = setInterval(() => tickCountdown(stage), 1000);
+  tickCountdown(target);
+  countdownTimerHandle = setInterval(() => tickCountdown(target), 1000);
 }
 
 function tickCountdown(stage) {
-  const box = document.getElementById("countdownBox");
   const remaining = stage.startMs - Date.now();
-
   if (remaining <= 0) {
-    // زمان شروع فرا رسیده — تایمر رو مخفی می‌کنیم و اطلاعات فاز رو
-    // دوباره از زنجیره تازه می‌کنیم تا وضعیت Live واقعی بشه.
-    box.style.display = "none";
+    document.getElementById("countdownBox").style.display = "none";
     clearInterval(countdownTimerHandle);
-    refreshOnChainStage();
+    loadDropFromInput(true);
     return;
   }
-
-  const totalSec = Math.floor(remaining / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
+  const s = Math.floor(remaining / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
   const pad = (n) => String(n).padStart(2, "0");
+  document.getElementById("countdownTimer").innerText = (d > 0 ? `${d}d ` : "") + `${pad(h)}:${pad(m)}:${pad(sec)}`;
+  document.getElementById("countdownSub").innerText = `شروع در: ${formatDateFa(stage.startMs)}`;
 
-  document.getElementById("countdownTimer").innerText =
-    (days > 0 ? days + "d " : "") + `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
-  document.getElementById("countdownSub").innerText =
-    "شروع در: " + new Date(stage.startMs).toLocaleString();
-
-  // نوتیفیکیشن ۵ دقیقه‌ی مانده
-  if (
-    notifyEnabled &&
-    remaining <= NOTIFY_LEAD_MS &&
-    notifiedForStartMs !== stage.startMs
-  ) {
-    fireMintReminderNotification(stage);
+  if (notifyEnabled && remaining <= NOTIFY_LEAD_MS && notifiedForStartMs !== stage.startMs) {
     notifiedForStartMs = stage.startMs;
-  }
-}
-
-function fireMintReminderNotification(stage) {
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const minutesLeft = Math.ceil((stage.startMs - Date.now()) / 60000);
-  const n = new Notification("⏰ مینت به‌زودی شروع می‌شود", {
-    body: `${currentDrop?.name || "دراپ"} تا ${minutesLeft} دقیقه‌ی دیگر شروع می‌شود. آماده باش!`,
-    tag: "mint-reminder",
-  });
-  n.onclick = () => { window.focus(); n.close(); };
-}
-
-// ---------------------------------------------------------------------
-// روشن/خاموش‌کردن نوتیفیکیشن، با ذخیره‌ی وضعیت توی localStorage تا بین
-// بازکردن‌های بعدی صفحه هم یادش بمونه.
-// ---------------------------------------------------------------------
-let notifyEnabled = localStorage.getItem("mintNotifyEnabled") === "true";
-
-function initNotifyToggleUI() {
-  const toggle = document.getElementById("notifyToggle");
-  const statusEl = document.getElementById("notifyStatus");
-  toggle.checked = notifyEnabled;
-  updateNotifyStatusText();
-
-  function updateNotifyStatusText() {
-    if (!("Notification" in window)) {
-      statusEl.innerText = "مرورگرت از نوتیفیکیشن پشتیبانی نمی‌کنه.";
-    } else if (Notification.permission === "denied") {
-      statusEl.innerText = "دسترسی نوتیفیکیشن مسدود شده؛ از تنظیمات مرورگر بازش کن.";
-    } else if (notifyEnabled) {
-      statusEl.innerText = "فعال — ۵ دقیقه قبل از شروع بهت خبر می‌دیم.";
-    } else {
-      statusEl.innerText = "خاموش";
+    if ("Notification" in window && Notification.permission === "granted") {
+      const mins = Math.ceil(remaining / 60000);
+      new Notification("⏰ مینت به‌زودی شروع می‌شود", {
+        body: `${currentDrop?.name || "دراپ"} — فاز ${stage.label} تا ${mins} دقیقه دیگر شروع می‌شود.`,
+      });
     }
   }
-  window.__updateNotifyStatusText = updateNotifyStatusText;
+}
+
+function updateNotifyStatusText() {
+  const el = document.getElementById("notifyStatus");
+  if (!("Notification" in window)) el.innerText = "(پشتیبانی نمی‌شود)";
+  else if (Notification.permission === "denied") el.innerText = "(مسدود در مرورگر)";
+  else el.innerText = notifyEnabled ? "(فعال)" : "(خاموش)";
 }
 
 async function onNotifyToggle() {
   const toggle = document.getElementById("notifyToggle");
-
   if (toggle.checked) {
-    if (!("Notification" in window)) {
-      showStatus("مرورگرت از Notification API پشتیبانی نمی‌کنه.", "error");
-      toggle.checked = false;
-      return;
-    }
-    let permission = Notification.permission;
-    if (permission === "default") {
-      permission = await Notification.requestPermission();
-    }
-    if (permission !== "granted") {
-      showStatus("اجازه‌ی نوتیفیکیشن داده نشد؛ از تنظیمات مرورگر برای این سایت فعالش کن.", "error");
+    if (!("Notification" in window)) { toggle.checked = false; return; }
+    let perm = Notification.permission;
+    if (perm === "default") perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      showStatus("اجازه نوتیفیکیشن داده نشد.", "warn");
       toggle.checked = false;
       notifyEnabled = false;
-      localStorage.setItem("mintNotifyEnabled", "false");
-      window.__updateNotifyStatusText?.();
-      return;
+    } else {
+      notifyEnabled = true;
     }
-    notifyEnabled = true;
-  } else {
-    notifyEnabled = false;
-  }
-
+  } else notifyEnabled = false;
   localStorage.setItem("mintNotifyEnabled", String(notifyEnabled));
-  window.__updateNotifyStatusText?.();
+  updateNotifyStatusText();
 }
 
-document.addEventListener("DOMContentLoaded", initNotifyToggleUI);
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("notifyToggle").checked = notifyEnabled;
+  updateNotifyStatusText();
+  document.getElementById("rawInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") loadDropFromInput(false);
+  });
+});
 
-function calculateTotal() {
-  if (!selectedStage) return;
-  const qty = parseInt(document.getElementById("mintQty").value) || 1;
-  const total = (qty * parseFloat(selectedStage.price || 0)).toFixed(4);
-  document.getElementById("totalCost").innerText = `${total} ETH`;
-}
-
-function updateMintButtonState() {
-  const btn = document.getElementById("mintBtn");
-  if (!signer) { btn.disabled = true; btn.innerText = "ابتدا کیف پول را وصل کن"; return; }
-  if (!selectedStage || selectedStage.status !== "Live now") { btn.disabled = true; btn.innerText = "این فاز الان فعال نیست"; return; }
-  btn.disabled = false;
-  btn.innerText = "مینت مستقیم ⚡";
+// ---------------------------------------------------------------------
+// اتصال کیف پول + Listenerهای accountsChanged / chainChanged
+// ---------------------------------------------------------------------
+async function syncWalletUI() {
+  if (!window.ethereum) return;
+  try {
+    provider = new ethers.providers.Web3Provider(window.ethereum, "any");
+    signer = provider.getSigner();
+    userAddress = await signer.getAddress();
+    const net = await provider.getNetwork();
+    document.getElementById("walletAddress").innerText = `${userAddress.slice(0, 6)}...${userAddress.slice(-4)}`;
+    document.getElementById("walletChain").innerText = `(${net.chainId})`;
+    document.getElementById("walletPill").style.display = "inline-flex";
+    const btn = document.getElementById("connectBtn");
+    btn.innerText = "متصل شد ✓";
+    btn.className = "btn btn-ghost btn-sm";
+    updateMintButtonState();
+    if (currentDrop?.contract) refreshOnChainData();
+  } catch {}
 }
 
 async function connectWallet() {
   if (!window.ethereum) {
-    alert("لطفاً افزونه کیف پول (Rabby / Metamask) را نصب کنید.");
+    showStatus("لطفاً افزونه کیف پول (MetaMask / Rabby) را نصب کنید.", "error");
     return;
   }
   try {
-    provider = new ethers.providers.Web3Provider(window.ethereum);
+    provider = new ethers.providers.Web3Provider(window.ethereum, "any");
     await provider.send("eth_requestAccounts", []);
-    signer = provider.getSigner();
-    userAddress = await signer.getAddress();
-    document.getElementById("walletAddress").innerText = userAddress.slice(0, 6) + "..." + userAddress.slice(-4);
-    document.getElementById("connectBtn").innerText = "متصل شد ✓";
-    document.getElementById("connectBtn").style.background = "#21262d";
-    updateMintButtonState();
+    await syncWalletUI();
+    if (!window.__walletListenersBound) {
+      window.__walletListenersBound = true;
+      window.ethereum.on("accountsChanged", (accs) => {
+        if (!accs || !accs.length) {
+          signer = null; userAddress = null;
+          document.getElementById("walletPill").style.display = "none";
+          const btn = document.getElementById("connectBtn");
+          btn.innerText = "اتصال کیف پول";
+          btn.className = "btn btn-green";
+          updateMintButtonState();
+        } else {
+          syncWalletUI();
+        }
+      });
+      window.ethereum.on("chainChanged", () => syncWalletUI());
+    }
   } catch (err) {
-    showStatus("خطا در اتصال: " + err.message, "error");
+    showStatus("خطا در اتصال کیف پول: " + (err.message || err), "error");
   }
 }
 
-// اطمینان از این‌که کیف پول روی شبکه‌ی درست دراپ است؛ در غیر این‌صورت
-// درخواست سوییچ (یا افزودن شبکه) می‌دهد. دیگر به «سوییچ خودکار کیف‌پول»
-// تکیه نمی‌کنیم چون خیلی از کیف‌پول‌ها این کار را انجام نمی‌دهند.
 async function ensureCorrectNetwork() {
   const target = CHAINS[currentDrop.chain];
-  if (!target) {
-    showStatus(`شبکه‌ی «${currentDrop.chain}» در لیست پشتیبانی‌شده نیست؛ خودت باید دستی وصل شوی.`, "info");
-    return true;
-  }
+  if (!target) return true;
   const network = await provider.getNetwork();
-  const currentHex = "0x" + network.chainId.toString(16);
-  if (currentHex.toLowerCase() === target.chainIdHex.toLowerCase()) return true;
+  if (("0x" + network.chainId.toString(16)).toLowerCase() === target.chainIdHex.toLowerCase()) return true;
 
   try {
     await window.ethereum.request({
       method: "wallet_switchEthereumChain",
       params: [{ chainId: target.chainIdHex }],
     });
-  } catch (switchErr) {
-    if (switchErr.code === 4902) {
+  } catch (err) {
+    if (err.code === 4902) {
       await window.ethereum.request({
         method: "wallet_addEthereumChain",
         params: [{
           chainId: target.chainIdHex,
           chainName: target.chainName,
-          nativeCurrency: target.nativeCurrency,
+          nativeCurrency: { name: target.symbol, symbol: target.symbol, decimals: target.decimals },
           rpcUrls: target.rpcUrls,
           blockExplorerUrls: target.blockExplorerUrls,
         }],
       });
-    } else {
-      throw switchErr;
-    }
+    } else throw err;
   }
-  // بعد از سوییچ، provider را دوباره می‌سازیم چون ethers نسخه‌ی قدیمی
-  // شنودگر chainChanged ندارد.
-  provider = new ethers.providers.Web3Provider(window.ethereum);
+  provider = new ethers.providers.Web3Provider(window.ethereum, "any");
   signer = provider.getSigner();
   return true;
 }
 
+// ---------------------------------------------------------------------
+// اجرای مینت (دو حالت: OpenSea API و مستقیم SeaDrop)
+// ---------------------------------------------------------------------
 async function executeMint() {
   if (!signer || !selectedStage || !currentDrop) return;
-  if (selectedStage.status !== "Live now") {
-    showStatus("این فاز الان فعال نیست.", "error");
-    return;
-  }
-
-  const qty = parseInt(document.getElementById("mintQty").value) || 1;
+  const qty = Math.max(1, parseInt(document.getElementById("mintQty").value, 10) || 1);
+  const mode = resolveMintMode();
+  const btn = document.getElementById("mintBtn");
+  btn.disabled = true;
 
   try {
     await ensureCorrectNetwork();
-
-    // به‌جای گرفتن calldata از OpenSea، مستقیم با خودِ قرارداد SeaDrop
-    // صحبت می‌کنیم — این‌جوری موقع شلوغی مینت به سرویس OpenSea وابسته
-    // نیستیم و فقط به RPC زنجیره نیاز داریم.
-    const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, signer);
-
-    showStatus("در حال گرفتن feeRecipient مجاز از زنجیره...", "info");
-    const allowedRecipients = await seadrop.getAllowedFeeRecipients(currentDrop.contract);
-    if (!allowedRecipients || allowedRecipients.length === 0) {
-      showStatus("هیچ feeRecipient مجازی روی زنجیره برای این قرارداد ثبت نشده؛ مینت از این مسیر ممکن نیست.", "error");
-      return;
+    let tx;
+    if (mode === "api") {
+      tx = await executeMintViaApi(qty);
+    } else {
+      tx = await executeMintViaSeaDrop(qty);
     }
-    const feeRecipient = allowedRecipients[0];
+    if (!tx) return;
 
-    // همیشه قیمت رو تازه از زنجیره دوباره می‌خونیم (نه از cache قبلی) که
-    // اگه سازنده قیمت رو تغییر داده باشه با مقدار پرداختی اشتباه رد نشیم.
-    const fresh = await fetchOnChainPublicDrop(currentDrop.chain, currentDrop.contract);
-    if (stageStatus(fresh.startMs, fresh.endMs) !== "Live now") {
-      showStatus("این فاز الان دیگه Live نیست (زمانش گذشته یا هنوز شروع نشده).", "error");
-      await refreshOnChainStage();
-      return;
-    }
-
-    const value = fresh.mintPriceWei.mul(qty);
-
-    showStatus("در حال ارسال تراکنش mintPublic برای امضا...", "info");
-    const tx = await seadrop.mintPublic(
-      currentDrop.contract,
-      feeRecipient,
-      ethers.constants.AddressZero, // یعنی خود فرستنده گیرنده‌ی NFT است
-      qty,
-      { value }
-    );
-    showStatus("تراکنش فرستاده شد! هش: " + tx.hash, "info");
-    await tx.wait();
-    showStatus("مینت با موفقیت کامل انجام شد! 🎉", "success");
-  } catch (err) {
-    // SeaDrop از custom error استفاده می‌کند، پس ethers v5 اغلب فقط همون
-    // پیام کلی "execution reverted" رو نشون می‌ده. داده‌ی خام رو این‌جا
-    // لاگ می‌کنیم تا حداقل selector خطا رو ببینیم (چهار بایت اول data).
-    console.log("جزئیات کامل خطا:", err);
-    const rawData = err?.data ?? err?.error?.data ?? err?.error?.error?.data;
-    if (rawData) console.log("داده‌ی خام revert (selector چهار بایت اول):", rawData);
+    const meta = chainMeta(currentDrop.chain);
+    const txUrl = meta.blockExplorerUrls?.[0] ? `${meta.blockExplorerUrls[0]}/tx/${tx.hash}` : null;
     showStatus(
-      "خطا در تراکنش: " + (err.reason || err.data?.message || err.message) +
-        (rawData ? " — جزئیات بیشتر در Console" : ""),
-      "error"
+      txUrl
+        ? `تراکنش ارسال شد! <a href="${escapeHtml(txUrl)}" target="_blank" rel="noopener">مشاهده در اکسپلورر ↗</a>`
+        : `تراکنش ارسال شد! هش: ${tx.hash}`,
+      "info",
+      Boolean(txUrl)
     );
+    await tx.wait();
+    showStatus(
+      txUrl
+        ? `🎉 مینت با موفقیت تایید شد! <a href="${escapeHtml(txUrl)}" target="_blank" rel="noopener">مشاهده تراکنش ↗</a>`
+        : "🎉 مینت با موفقیت تایید شد!",
+      "success",
+      Boolean(txUrl)
+    );
+    refreshOnChainData();
+  } catch (err) {
+    const msg = decodeTxError(err);
+    showStatus("خطا در مینت: " + msg, "error");
+  } finally {
+    updateMintButtonState();
   }
 }
 
-function showStatus(msg, type) {
-  const el = document.getElementById("status");
-  el.className = type;
-  el.innerText = msg;
-  el.style.display = "block";
+async function executeMintViaApi(qty) {
+  showStatus("در حال ساخت تراکنش رسمی از OpenSea API...", "info");
+  const payload = {
+    slug: currentDrop.slug,
+    minter: userAddress,
+    quantity: qty,
+  };
+  if (selectedStage?.stageUuid) payload.stage_uuid = selectedStage.stageUuid;
+
+  const res = await fetch("/api/mint", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const info = translateEligibilityError(res.status, data);
+    throw new Error(info.reason);
+  }
+  const txObj = data?.tx || data?.transaction;
+  if (!txObj?.to || !txObj?.data) {
+    throw new Error("پاسخ OpenSea شامل داده معتبر تراکنش (to/data) نبود.");
+  }
+  showStatus("در حال ارسال تراکنش برای امضا در کیف پول...", "info");
+  return signer.sendTransaction({
+    to: txObj.to,
+    data: txObj.data,
+    value: txObj.value ? ethers.BigNumber.from(txObj.value) : ethers.BigNumber.from(0),
+  });
+}
+
+async function executeMintViaSeaDrop(qty) {
+  if (!currentDrop?.contract) throw new Error("آدرس قرارداد نامشخص است.");
+  showStatus("در حال بررسی وضعیت لحظه‌ای قرارداد SeaDrop...", "info");
+  const fresh = await fetchOnChainPublicDrop(currentDrop.chain, currentDrop.contract);
+  if (stageStatus(fresh.startMs, fresh.endMs) !== "Live now") {
+    throw new Error("فاز Public در قرارداد SeaDrop هم‌اکنون فعال نیست.");
+  }
+
+  // بررسی پیش‌ازارسال سقف ولت و عرضه
+  try {
+    const stats = await fetchOnChainMintStats(currentDrop.chain, currentDrop.contract, userAddress);
+    if (stats.maxSupply > 0 && stats.currentTotalSupply + qty > stats.maxSupply) {
+      throw new Error(`موجودی کافی نیست (باقی‌مانده: ${stats.maxSupply - stats.currentTotalSupply}).`);
+    }
+    if (fresh.maxPerWallet && stats.minterNumMinted + qty > fresh.maxPerWallet) {
+      throw new Error(`سقف مجاز ولت شما پر می‌شود (مینت‌شده: ${stats.minterNumMinted} از ${fresh.maxPerWallet}).`);
+    }
+  } catch (e) {
+    if (e.message && /موجودی|سقف/.test(e.message)) throw e;
+  }
+
+  const seadrop = new ethers.Contract(SEADROP_ADDRESS, SEADROP_ABI, signer);
+  const recipients = await seadrop.getAllowedFeeRecipients(currentDrop.contract);
+  if (!recipients?.length) throw new Error("هیچ feeRecipient مجازی روی قرارداد ثبت نشده است.");
+
+  const value = fresh.mintPriceWei.mul(qty);
+  showStatus("در حال ارسال تراکنش mintPublic برای امضا...", "info");
+  return seadrop.mintPublic(
+    currentDrop.contract,
+    recipients[0],
+    ethers.constants.AddressZero,
+    qty,
+    { value }
+  );
+}
+
+function decodeTxError(err) {
+  if (err?.code === 4001 || err?.code === "ACTION_REJECTED") return "تراکنش توسط شما لغو شد.";
+  const rawData = err?.data?.data || err?.data || err?.error?.data || err?.error?.error?.data;
+  if (typeof rawData === "string" && rawData.startsWith("0x") && rawData.length >= 10) {
+    const sel = rawData.slice(0, 10).toLowerCase();
+    if (SEADROP_ERROR_SELECTORS[sel]) return SEADROP_ERROR_SELECTORS[sel];
+  }
+  return err?.reason || err?.data?.message || err?.error?.message || err?.message || "خطای نامشخص";
 }
 
 // ---------------------------------------------------------------------
-// بررسی وایت‌لیست چند ولت با هم: چون روی خودِ زنجیره فقط ریشه‌ی Merkle
-// ذخیره شده (نه لیست کامل آدرس‌ها)، تنها راه قابل‌اتکا برای فهمیدن
-// واجدشرایط‌بودن یک آدرس، درخواست dry-run از همون اندپوینت رسمی
-// /api/mint هست — فقط calldata می‌سازه، هیچ تراکنشی ارسال/امضا نمی‌شه.
+// بررسی الیجیبیلی چندولت + آمار SeaDrop
 // ---------------------------------------------------------------------
 function parseWalletList(raw) {
-  const parts = raw.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
-  const valid = [];
-  const seen = new Set();
+  const parts = (raw || "").split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+  const valid = [], seen = new Set();
+  let invalidCount = 0;
   for (const p of parts) {
-    if (/^0x[a-fA-F0-9]{40}$/.test(p) && !seen.has(p.toLowerCase())) {
-      seen.add(p.toLowerCase());
-      valid.push(p);
-    }
+    if (/^0x[a-fA-F0-9]{40}$/.test(p)) {
+      const k = p.toLowerCase();
+      if (!seen.has(k)) { seen.add(k); valid.push(p); }
+    } else invalidCount++;
   }
-  return valid;
+  return { valid, invalidCount };
 }
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+function updateWlInputCount() {
+  const { valid, invalidCount } = parseWalletList(document.getElementById("wlAddresses").value);
+  document.getElementById("wlCountBadge").innerText = invalidCount
+    ? `${valid.length} معتبر / ${invalidCount} نامعتبر`
+    : `${valid.length} آدرس`;
 }
 
-async function checkWhitelist() {
-  if (!currentDrop || !currentDrop.slug) {
-    showStatus("اول یک دراپ رو لود کن.", "error");
+function appendConnectedWallet() {
+  if (!userAddress) { showStatus("ابتدا کیف پول را متصل کنید.", "warn"); return; }
+  const ta = document.getElementById("wlAddresses");
+  if (!ta.value.toLowerCase().includes(userAddress.toLowerCase())) {
+    ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + userAddress;
+    updateWlInputCount();
+  }
+}
+
+function clearWlList() {
+  document.getElementById("wlAddresses").value = "";
+  wlResultsState = [];
+  document.getElementById("wlResults").innerHTML = "";
+  document.getElementById("wlSummary").style.display = "none";
+  document.getElementById("wlCopyEligibleBtn").style.display = "none";
+  updateWlInputCount();
+}
+
+function translateEligibilityError(status, data) {
+  const code = String(data?.code || "").toUpperCase();
+  const rawMsg = String(data?.error || "");
+  if (status === 429) {
+    return { kind: "error", badge: "⏱️ ریت‌لیمیت", reason: "محدودیت سرعت OpenSea (429) — کمی صبر کنید و دوباره امتحان کنید." };
+  }
+  if (code.includes("NOT_ON_ALLOWLIST") || /allowlist|whitelist|not eligible|not allowed|proof/i.test(rawMsg)) {
+    return { kind: "ineligible", badge: "❌ در لیست سفید نیست", reason: rawMsg || "این ولت در Allowlist فاز انتخابی قرار ندارد." };
+  }
+  if (code.includes("WALLET_LIMIT") || code.includes("EXCEEDS") || /limit|already minted|max.*wallet/i.test(rawMsg)) {
+    return { kind: "ineligible", badge: "⚠️ سقف ولت پر شده", reason: rawMsg || "سقف مجاز مینت این ولت قبلاً تکمیل شده است." };
+  }
+  if (/not active|not live|ended|upcoming|no active stage|stage.*closed/i.test(rawMsg) || code.includes("STAGE_NOT")) {
+    return { kind: "ineligible", badge: "⏳ فاز فعال نیست", reason: rawMsg || "فاز انتخابی هم‌اکنون باز نیست." };
+  }
+  if (code.includes("UNSUPPORTED_DROP_TYPE")) {
+    return { kind: "error", badge: "🚫 غیرقابل‌بررسی", reason: rawMsg || "این نوع دراپ توسط OpenSea API پشتیبانی نمی‌شود." };
+  }
+  if (status === 422) {
+    return { kind: "ineligible", badge: "❌ غیرواجد شرایط", reason: rawMsg || "شرایط مینت برای این ولت برقرار نیست." };
+  }
+  return { kind: "error", badge: `⚠️ خطا (${status})`, reason: rawMsg || "خطای نامشخص" };
+}
+
+async function checkEligibility() {
+  if (!currentDrop?.slug) { showStatus("اول یک دراپ را لود کنید.", "error"); return; }
+  const { valid: addresses } = parseWalletList(document.getElementById("wlAddresses").value);
+  if (!addresses.length) {
+    showStatus("هیچ آدرس معتبری پیدا نشد (فرمت صحیح: 0x + ۴۰ کاراکتر هگز).", "error");
     return;
   }
-  const raw = document.getElementById("wlAddresses").value;
-  const addresses = parseWalletList(raw);
+
+  const stageUuid = document.getElementById("wlStageSelect").value || null;
+  const meta = chainMeta(currentDrop.chain);
+  const btn = document.getElementById("wlCheckBtn");
+  const btn2 = document.getElementById("wlOnChainBtn");
+  const progress = document.getElementById("wlProgress");
+  btn.disabled = true; btn2.disabled = true;
+
+  wlResultsState = addresses.map((addr) => ({
+    addr, status: "pending", badge: "در حال بررسی...", reason: "", extra: "",
+  }));
+  renderWlResults();
+
+  for (let i = 0; i < addresses.length; i++) {
+    const addr = addresses[i];
+    progress.innerText = `بررسی ${i + 1} از ${addresses.length}...`;
+    const payload = { slug: currentDrop.slug, minter: addr, quantity: 1 };
+    if (stageUuid) payload.stage_uuid = stageUuid;
+
+    let attempts = 0;
+    let done = false;
+    while (!done && attempts < 2) {
+      attempts++;
+      try {
+        const res = await fetch("/api/mint", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (res.status === 429 && attempts < 2) {
+          const waitSec = Math.min(8, Number(data?.retry_after) || 2);
+          wlResultsState[i].badge = `صبر (${waitSec}s)...`;
+          renderWlResults();
+          await sleep(waitSec * 1000);
+          continue;
+        }
+
+        if (res.ok) {
+          const valWei = data?.tx?.value || data?.transaction?.value;
+          const priceStr = valWei !== undefined
+            ? trimZeros(ethers.utils.formatUnits(ethers.BigNumber.from(valWei), meta.decimals)) + " " + meta.symbol
+            : "";
+          const stageLabel = data?.stage_type ? `فاز: ${data.stage_type}` : "";
+          wlResultsState[i] = {
+            addr,
+            status: "eligible",
+            badge: "✅ واجد شرایط",
+            reason: [stageLabel, priceStr ? `هزینه: ${priceStr}` : ""].filter(Boolean).join(" • ") || "آماده ساخت تراکنش مینت",
+            extra: "",
+          };
+        } else {
+          const info = translateEligibilityError(res.status, data);
+          wlResultsState[i] = {
+            addr,
+            status: info.kind,
+            badge: info.badge,
+            reason: info.reason,
+            extra: "",
+          };
+        }
+        done = true;
+      } catch (err) {
+        wlResultsState[i] = {
+          addr,
+          status: "error",
+          badge: "⚠️ خطای شبکه",
+          reason: err.message,
+          extra: "",
+        };
+        done = true;
+      }
+    }
+    renderWlResults();
+    if (i < addresses.length - 1) await sleep(450);
+  }
+
+  progress.innerText = "بررسی تمام شد ✓";
+  btn.disabled = false; btn2.disabled = false;
+}
+
+async function checkOnChainStats() {
+  if (!currentDrop?.contract) { showStatus("این دراپ آدرس قرارداد ندارد.", "error"); return; }
+  const { valid: addresses } = parseWalletList(document.getElementById("wlAddresses").value);
   if (!addresses.length) {
-    showStatus("هیچ آدرس معتبری پیدا نشد (باید با 0x شروع بشه و ۴۰ کاراکتر هگز باشه).", "error");
+    showStatus("هیچ آدرس معتبری پیدا نشد.", "error");
     return;
   }
 
   const btn = document.getElementById("wlCheckBtn");
+  const btn2 = document.getElementById("wlOnChainBtn");
   const progress = document.getElementById("wlProgress");
-  const results = document.getElementById("wlResults");
-  btn.disabled = true;
-  results.innerHTML = "";
+  btn.disabled = true; btn2.disabled = true;
 
-  // ردیف pending برای هر آدرس، تا کاربر پیشرفت رو زنده ببینه
-  const rowEls = {};
-  addresses.forEach((addr) => {
-    const row = document.createElement("div");
-    row.className = "wl-row";
-    row.innerHTML = `<span class="wl-addr">${addr}</span><span class="wl-badge wl-pending">در حال بررسی...</span>`;
-    results.appendChild(row);
-    rowEls[addr] = row;
-  });
+  wlResultsState = addresses.map((addr) => ({
+    addr, status: "pending", badge: "در حال خواندن زنجیره...", reason: "", extra: "",
+  }));
+  renderWlResults();
 
+  const limit = selectedStage?.maxPerWallet || onChainStage?.maxPerWallet || null;
   for (let i = 0; i < addresses.length; i++) {
     const addr = addresses[i];
-    progress.innerText = `${i + 1} / ${addresses.length}`;
+    progress.innerText = `خواندن زنجیره ${i + 1} از ${addresses.length}...`;
     try {
-      const res = await fetch("/api/mint", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ slug: currentDrop.slug, minter: addr, quantity: 1 }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        rowEls[addr].innerHTML = `<span class="wl-addr">${addr}</span><span class="wl-badge wl-yes">✅ واجد شرایط</span>`;
-      } else {
-        const reason = data.error || "نامشخص";
-        rowEls[addr].innerHTML =
-          `<div><span class="wl-addr">${addr}</span><div class="wl-reason">${reason}</div></div>` +
-          `<span class="wl-badge wl-no">❌ خیر</span>`;
-      }
+      const stats = await fetchOnChainMintStats(currentDrop.chain, currentDrop.contract, addr);
+      const minted = stats.minterNumMinted;
+      const reachedLimit = limit && minted >= limit;
+      wlResultsState[i] = {
+        addr,
+        status: reachedLimit ? "ineligible" : "eligible",
+        badge: reachedLimit ? "⚠️ سقف پر شده" : `مینت‌شده: ${minted}`,
+        reason: limit
+          ? `مینت‌شده: ${minted} از ${limit} (باقی‌مانده: ${Math.max(0, limit - minted)})`
+          : `تعداد کل مینت‌های این ولت روی قرارداد: ${minted}`,
+        extra: "",
+      };
     } catch (err) {
-      rowEls[addr].innerHTML =
-        `<div><span class="wl-addr">${addr}</span><div class="wl-reason">خطای شبکه: ${err.message}</div></div>` +
-        `<span class="wl-badge wl-no">❌ خطا</span>`;
+      wlResultsState[i] = {
+        addr,
+        status: "error",
+        badge: "⚠️ خطای RPC",
+        reason: err.message || "خواندن آمار از SeaDrop ناموفق بود",
+        extra: "",
+      };
     }
-    // فاصله‌ی کوچیک بین درخواست‌ها که به ریت‌لیمیت OpenSea نخوریم
-    if (i < addresses.length - 1) await sleep(400);
+    renderWlResults();
   }
 
-  progress.innerText = "";
-  btn.disabled = false;
+  progress.innerText = "آمار زنجیره دریافت شد ✓";
+  btn.disabled = false; btn2.disabled = false;
+}
+
+function setWlFilter(filter) {
+  wlActiveFilter = filter;
+  document.querySelectorAll(".filter-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.filter === filter);
+  });
+  renderWlResults();
+}
+
+function renderWlResults() {
+  const container = document.getElementById("wlResults");
+  const summary = document.getElementById("wlSummary");
+  if (!wlResultsState.length) {
+    container.innerHTML = "";
+    summary.style.display = "none";
+    return;
+  }
+
+  const counts = { all: wlResultsState.length, eligible: 0, ineligible: 0, error: 0 };
+  wlResultsState.forEach((r) => {
+    if (r.status === "eligible") counts.eligible++;
+    else if (r.status === "ineligible") counts.ineligible++;
+    else if (r.status === "error") counts.error++;
+  });
+  document.getElementById("cntAll").innerText = counts.all;
+  document.getElementById("cntElig").innerText = counts.eligible;
+  document.getElementById("cntInelig").innerText = counts.ineligible;
+  document.getElementById("cntErr").innerText = counts.error;
+  summary.style.display = "flex";
+  document.getElementById("wlCopyEligibleBtn").style.display = counts.eligible > 0 ? "inline-flex" : "none";
+
+  const filtered = wlActiveFilter === "all"
+    ? wlResultsState
+    : wlResultsState.filter((r) => r.status === wlActiveFilter);
+
+  container.innerHTML = "";
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty-hint">موردی در این فیلتر وجود ندارد.</div>';
+    return;
+  }
+
+  filtered.forEach((r) => {
+    const row = document.createElement("div");
+    row.className = "wl-row";
+    const badgeCls = r.status === "eligible" ? "pill-green"
+      : r.status === "ineligible" ? "pill-red"
+      : r.status === "error" ? "pill-amber" : "";
+    row.innerHTML = `
+      <div>
+        <div class="wl-addr mono">${escapeHtml(r.addr)}</div>
+        ${r.reason ? `<div class="wl-reason">${escapeHtml(r.reason)}</div>` : ""}
+      </div>
+      <div class="wl-right">
+        <span class="pill ${badgeCls}">${escapeHtml(r.badge)}</span>
+      </div>`;
+    container.appendChild(row);
+  });
+}
+
+async function copyContract() {
+  if (!currentDrop?.contract) return;
+  try {
+    await navigator.clipboard.writeText(currentDrop.contract);
+    showStatus("آدرس قرارداد کپی شد.", "success");
+  } catch {}
+}
+
+async function copyEligible() {
+  const elig = wlResultsState.filter((r) => r.status === "eligible").map((r) => r.addr);
+  if (!elig.length) return;
+  try {
+    await navigator.clipboard.writeText(elig.join("\n"));
+    showStatus(`${elig.length} آدرس واجد شرایط کپی شد.`, "success");
+  } catch {}
 }
 </script>
 </body>
