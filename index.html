@@ -466,7 +466,7 @@ details.debug-box pre {
       <div>
         <h2 class="hero-title" id="contractTitle">—</h2>
         <div class="hero-meta">
-          <span class="mono" id="contractDisplay">قرارداد: —</span>
+          <span>قرارداد: <span class="mono" id="contractDisplay">—</span></span>
           <button class="btn btn-ghost btn-sm" id="copyContractBtn" onclick="copyContract()" style="display:none;">کپی قرارداد</button>
           <a id="explorerLink" href="#" target="_blank" rel="noopener" class="pill" style="display:none;text-decoration:none;">اکسپلورر ↗</a>
           <a id="openseaLink" href="#" target="_blank" rel="noopener" class="pill pill-blue" style="text-decoration:none;">OpenSea ↗</a>
@@ -1099,7 +1099,7 @@ async function loadDropFromInput(fresh = false) {
     document.getElementById("refreshBtn").style.display = "inline-flex";
 
     document.getElementById("contractTitle").innerText = currentDrop.name;
-    document.getElementById("contractDisplay").innerText = "قرارداد: " + (currentDrop.contract || "نامشخص");
+    document.getElementById("contractDisplay").innerText = currentDrop.contract || "نامشخص";
     document.getElementById("openseaLink").href = `https://opensea.io/collection/${encodeURIComponent(currentDrop.slug)}`;
 
     const meta = chainMeta(currentDrop.chain);
@@ -1726,8 +1726,13 @@ function translateEligibilityError(status, data) {
   if (code.includes("WALLET_LIMIT") || code.includes("EXCEEDS") || /limit|already minted|max.*wallet/i.test(rawMsg)) {
     return { kind: "ineligible", badge: "⚠️ سقف ولت پر شده", reason: rawMsg || "سقف مجاز مینت این ولت قبلاً تکمیل شده است." };
   }
-  if (/not active|not live|ended|upcoming|no active stage|stage.*closed/i.test(rawMsg) || code.includes("STAGE_NOT")) {
-    return { kind: "ineligible", badge: "⏳ فاز فعال نیست", reason: rawMsg || "در این لحظه فازی برای این ولت باز نیست." };
+  if (status === 409 || /not currently active|not active|not live|ended|upcoming|no active stage|stage.*closed/i.test(rawMsg) || code.includes("STAGE_NOT")) {
+    return {
+      kind: "error",
+      badge: "⏳ هنوز شروع نشده",
+      reason: "این دراپ هنوز فعال (Live) نیست. اندپوینت عمومی OpenSea (/mint) فقط وقتی فاز فعال باشد کار می‌کند؛ برای بررسی فازهای آینده از دکمه «View eligibility» در صفحه OpenSea با هر ولت استفاده کنید.",
+      stopLoop: true,
+    };
   }
   if (code.includes("UNSUPPORTED_DROP_TYPE")) {
     return { kind: "error", badge: "🚫 غیرقابل‌بررسی", reason: rawMsg || "این نوع دراپ توسط OpenSea API پشتیبانی نمی‌شود." };
@@ -1808,6 +1813,23 @@ async function checkEligibility() {
             reason: info.reason,
             extra: "",
           };
+          if (info.stopLoop) {
+            // اگر دراپ هنوز فعال نباشد، بقیه ولت‌ها هم همان 409 را می‌گیرند؛ بی‌جهت درخواست نفرست
+            for (let j = i + 1; j < addresses.length; j++) {
+              wlResultsState[j] = {
+                addr: addresses[j],
+                status: info.kind,
+                badge: info.badge,
+                reason: "متوقف شد چون دراپ هنوز فعال (Live) نیست.",
+                extra: "",
+              };
+            }
+            showStatus(info.reason, "warn");
+            renderWlResults();
+            progress.innerText = "متوقف شد (دراپ فعال نیست)";
+            btn.disabled = false; btn2.disabled = false;
+            return;
+          }
         }
         done = true;
       } catch (err) {
