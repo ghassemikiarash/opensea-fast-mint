@@ -522,9 +522,9 @@ details.debug-box pre {
     </div>
 
     <div class="wl-controls">
-      <label for="wlStageSelect" style="font-size:0.8rem;color:var(--muted);">فاز هدف:</label>
-      <select id="wlStageSelect">
-        <option value="">فاز فعال فعلی (خودکار)</option>
+      <label for="wlStageSelect" style="font-size:0.8rem;color:var(--muted);">فاز مورد بررسی:</label>
+      <select id="wlStageSelect" disabled title="OpenSea API به‌صورت خودکار فاز فعال فعلی را بررسی می‌کند">
+        <option value="">فاز فعال فعلی (خودکار توسط OpenSea)</option>
       </select>
       <button class="btn btn-ghost btn-sm" type="button" onclick="appendConnectedWallet()">+ افزودن ولت متصل</button>
       <button class="btn btn-ghost btn-sm" type="button" onclick="clearWlList()">پاک کردن لیست</button>
@@ -1076,14 +1076,9 @@ function renderSchedule() {
 
 function populateWlStageSelect() {
   const sel = document.getElementById("wlStageSelect");
-  sel.innerHTML = '<option value="">فاز فعال فعلی (خودکار)</option>';
-  (currentDrop?.stages || []).forEach((s) => {
-    if (!s.stageUuid) return;
-    const opt = document.createElement("option");
-    opt.value = s.stageUuid;
-    opt.textContent = `${s.label} (${statusMeta(s.status).label})`;
-    sel.appendChild(opt);
-  });
+  const live = (currentDrop?.stages || []).find((s) => s.status === "Live now");
+  const label = live ? `فاز فعال: ${live.label} (خودکار)` : "فاز فعال فعلی (خودکار توسط OpenSea)";
+  sel.innerHTML = `<option value="">${escapeHtml(label)}</option>`;
 }
 
 function selectStage(stage) {
@@ -1107,10 +1102,8 @@ function selectStage(stage) {
     qtyInput.max = 50;
   }
 
-  // همگام کردن dropdown فاز در بخش الیجیبیلی اگر stageUuid دارد
-  if (stage.stageUuid) {
-    document.getElementById("wlStageSelect").value = stage.stageUuid;
-  }
+  // نمایش فاز فعال در بخش الیجیبیلی (OpenSea API همیشه فاز فعال را چک می‌کند)
+  populateWlStageSelect();
 
   renderSchedule();
   calculateTotal();
@@ -1413,7 +1406,6 @@ async function executeMintViaApi(qty) {
     minter: userAddress,
     quantity: qty,
   };
-  if (selectedStage?.stageUuid) payload.stage_uuid = selectedStage.stageUuid;
 
   const res = await fetch("/api/mint", {
     method: "POST",
@@ -1556,7 +1548,6 @@ async function checkEligibility() {
     return;
   }
 
-  const stageUuid = document.getElementById("wlStageSelect").value || null;
   const meta = chainMeta(currentDrop.chain);
   const btn = document.getElementById("wlCheckBtn");
   const btn2 = document.getElementById("wlOnChainBtn");
@@ -1572,7 +1563,6 @@ async function checkEligibility() {
     const addr = addresses[i];
     progress.innerText = `بررسی ${i + 1} از ${addresses.length}...`;
     const payload = { slug: currentDrop.slug, minter: addr, quantity: 1 };
-    if (stageUuid) payload.stage_uuid = stageUuid;
 
     let attempts = 0;
     let done = false;

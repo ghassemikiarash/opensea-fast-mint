@@ -23,7 +23,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "بدنه‌ی درخواست JSON معتبر نیست", code: "INVALID_JSON" }, 400);
   }
 
-  const { slug, minter, quantity, stage_uuid, max_price } = body || {};
+  const { slug, minter, quantity } = body || {};
   const cleanSlug = typeof slug === "string" ? slug.trim() : "";
   const cleanMinter = typeof minter === "string" ? minter.trim() : "";
   const qty = Number(quantity);
@@ -50,13 +50,10 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
+  // اندپوینت رسمی OpenSea فقط { minter, quantity } را می‌پذیرد و خودش
+  // فاز فعال فعلی (یا واجدشرایط‌ترین فاز) را انتخاب می‌کند؛ ارسال فیلدهای
+  // اضافی مثل stage_uuid باعث خطای 400 "Unknown field" می‌شود.
   const payload = { minter: cleanMinter, quantity: qty };
-  if (typeof stage_uuid === "string" && stage_uuid.trim()) {
-    payload.stage_uuid = stage_uuid.trim();
-  }
-  if (typeof max_price === "string" && /^\d+$/.test(max_price.trim())) {
-    payload.max_price = max_price.trim();
-  }
 
   try {
     const res = await fetch(
